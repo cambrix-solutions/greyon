@@ -197,15 +197,22 @@ function iconFor(label: string) {
   inset: 0;
   background:
     linear-gradient(
+      to right,
+      rgba(8, 9, 8, 0.78) 0%,
+      rgba(8, 9, 8, 0.55) 42%,
+      rgba(8, 9, 8, 0.22) 72%,
+      rgba(8, 9, 8, 0.35) 100%
+    ),
+    linear-gradient(
       to top,
-      rgba(8, 9, 8, 0.92) 0%,
-      rgba(8, 9, 8, 0.72) 28%,
-      rgba(8, 9, 8, 0.38) 52%,
-      rgba(8, 9, 8, 0.55) 100%
+      rgba(8, 9, 8, 0.94) 0%,
+      rgba(8, 9, 8, 0.78) 26%,
+      rgba(8, 9, 8, 0.42) 52%,
+      rgba(8, 9, 8, 0.62) 100%
     ),
     radial-gradient(
       640px 280px at 18% 78%,
-      rgba(196, 163, 90, 0.2),
+      rgba(196, 163, 90, 0.18),
       transparent 72%
     );
 }
@@ -225,10 +232,10 @@ function iconFor(label: string) {
   font-weight: 700;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--gy-gold);
+  color: #e4c98a;
   text-shadow:
-    0 1px 2px rgba(8, 9, 8, 0.55),
-    0 0 18px rgba(8, 9, 8, 0.35);
+    0 1px 3px rgba(8, 9, 8, 0.85),
+    0 0 24px rgba(8, 9, 8, 0.55);
 }
 
 .eyebrow::after {
@@ -271,11 +278,11 @@ function iconFor(label: string) {
   appearance: none;
   flex: 0 0 auto;
   margin: 0;
-  padding: 0.5rem 1rem;
-  border: 1px solid rgba(246, 241, 231, 0.28);
+  padding: 0.55rem 1.05rem;
+  border: 1px solid rgba(246, 241, 231, 0.38);
   border-radius: 0;
-  background: rgba(16, 18, 16, 0.28);
-  color: rgba(246, 241, 231, 0.82);
+  background: rgba(12, 14, 13, 0.55);
+  color: #f6f1e7;
   font-family: var(--font-display);
   font-size: 0.72rem;
   font-weight: 700;
@@ -285,14 +292,15 @@ function iconFor(label: string) {
   transition:
     color 0.22s ease,
     border-color 0.22s ease,
-    background 0.22s ease;
+    background 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .dest-switch__btn:hover,
 .dest-switch__btn:focus-visible {
-  color: #f6f1e7;
-  border-color: rgba(246, 241, 231, 0.5);
-  background: rgba(16, 18, 16, 0.42);
+  color: #fff;
+  border-color: rgba(246, 241, 231, 0.62);
+  background: rgba(12, 14, 13, 0.72);
 }
 
 .dest-switch__btn:focus-visible {
@@ -301,9 +309,9 @@ function iconFor(label: string) {
 }
 
 .dest-switch__btn.is-active {
-  color: var(--gy-gold);
-  border-color: rgba(196, 163, 90, 0.85);
-  background: rgba(16, 18, 16, 0.55);
+  color: #e4c98a;
+  border-color: rgba(196, 163, 90, 0.95);
+  background: rgba(12, 14, 13, 0.78);
   box-shadow: inset 0 -2px 0 var(--gy-gold);
 }
 
@@ -317,36 +325,42 @@ function iconFor(label: string) {
 }
 
 .chip {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 3rem;
-  padding: 0.75rem 1.1rem;
-  border: 1px solid rgba(246, 241, 231, 0.22);
+  column-gap: 0.8rem;
+  min-height: 3.05rem;
+  padding: 0.8rem 1.15rem;
+  border: 1px solid rgba(246, 241, 231, 0.24);
   border-radius: 0;
-  background: rgba(12, 14, 13, 0.52);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 rgba(246, 241, 231, 0.06);
+  background: rgba(12, 14, 13, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(246, 241, 231, 0.07);
 }
 
 .chip__icon {
   display: inline-flex;
-  flex: 0 0 1.5rem;
   align-items: center;
   justify-content: center;
   width: 1.5rem;
   height: 1.5rem;
+  line-height: 0;
   color: var(--gy-gold);
+}
+
+.chip__icon :deep(.q-icon) {
+  display: block;
+  line-height: 1;
 }
 
 .chip__label {
   font-family: var(--font-display);
   font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  line-height: 1.3;
+  line-height: 1.25;
   color: #f6f1e7;
 }
 
@@ -381,14 +395,16 @@ function iconFor(label: string) {
   font-weight: 600;
   letter-spacing: normal;
   line-height: 1.1;
-  color: var(--gy-gold);
-  text-shadow: 0 1px 10px rgba(8, 9, 8, 0.35);
+  color: #e4c98a;
+  text-shadow:
+    0 1px 3px rgba(8, 9, 8, 0.75),
+    0 0 16px rgba(8, 9, 8, 0.4);
   transition: color 0.22s ease;
 }
 
 .places__link:hover,
 .places__link:focus-visible {
-  color: #e4d5a8;
+  color: #f0ddb0;
 }
 
 .places__link:focus-visible {
@@ -405,6 +421,22 @@ function iconFor(label: string) {
 @media (max-width: 600px) {
   .band__img {
     object-position: 60% 38%;
+  }
+
+  .band__veil {
+    background:
+      linear-gradient(
+        to top,
+        rgba(8, 9, 8, 0.94) 0%,
+        rgba(8, 9, 8, 0.78) 30%,
+        rgba(8, 9, 8, 0.52) 55%,
+        rgba(8, 9, 8, 0.68) 100%
+      ),
+      radial-gradient(
+        480px 220px at 20% 80%,
+        rgba(196, 163, 90, 0.16),
+        transparent 70%
+      );
   }
 
   .amenity-list {
