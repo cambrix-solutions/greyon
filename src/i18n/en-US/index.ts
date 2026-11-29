@@ -51,7 +51,8 @@ export default {
     starClass: "{n}-star",
     checkIn: "Check-in",
     checkOut: "Check-out",
-    amenities: "Amenities"
+    amenities: "Amenities",
+    amenitiesComingSoon: "Amenities coming soon"
   },
   booking: {
     paymentNotice:

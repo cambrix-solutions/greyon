@@ -47,7 +47,8 @@ export default {
     starClass: "{n} ផ្កាយ",
     checkIn: "ម៉ោងចូល",
     checkOut: "ម៉ោងចេញ",
-    amenities: "គ្រឿងបរិក្ខារ"
+    amenities: "គ្រឿងបរិក្ខារ",
+    amenitiesComingSoon: "គ្រឿងបរិក្ខារនឹងមកដល់ឆាប់ៗ"
   },
   booking: {
     paymentNotice:
