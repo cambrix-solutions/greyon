@@ -281,7 +281,7 @@ function iconFor(label: string) {
   padding: 0.55rem 1.05rem;
   border: 1px solid rgba(246, 241, 231, 0.38);
   border-radius: 0;
-  background: rgba(12, 14, 13, 0.55);
+  background: rgba(12, 14, 13, 0.72);
   color: #f6f1e7;
   font-family: var(--font-display);
   font-size: 0.72rem;
