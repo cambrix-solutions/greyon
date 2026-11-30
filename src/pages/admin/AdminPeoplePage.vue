@@ -293,7 +293,17 @@
             </option>
           </select>
           <p
-            v-if="row.locationId && !hotelsIn(row.locationId).length"
+            v-if="row.locationId && hotelsLoadingFor === row.locationId"
+            class="people-hint"
+          >
+            Loading hotels…
+          </p>
+          <p
+            v-else-if="
+              row.locationId &&
+              hotelsLoadingFor !== row.locationId &&
+              !hotelsIn(row.locationId).length
+            "
             class="people-hint"
           >
             No hotels under this destination yet.
@@ -343,11 +353,13 @@ import { useQuasar } from "quasar";
 import AdminDialog from "@/components/admin/AdminDialog.vue";
 import AdminPageHeader from "@/components/admin/AdminPageHeader.vue";
 import {
+  createAccountViaInvite,
   createInvite,
-  createTeamMember,
+  fetchHotelsForDestination,
   fetchInvites,
   fetchSeatOptions,
   fetchTeam,
+  mapTeamMember,
   resendInvite,
   revokeInvite,
   setTeamMemberStatus,
@@ -361,6 +373,7 @@ import {
 } from "@/services/engine/adminAccess";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCmsStore } from "@/stores/cms-store";
+import type { Hotel } from "@/types/greyon";
 
 const auth = useAuthStore();
 const cms = useCmsStore();
@@ -379,6 +392,9 @@ const addMode = ref<"invite" | "create">("invite");
 const lastLink = ref<{ url: string; email: string; emailSent: boolean } | null>(
   null
 );
+/** Hotels keyed by destination — filled via GET /admin/hotels?locationId=. */
+const hotelsByDestination = ref<Record<string, Hotel[]>>({});
+const hotelsLoadingFor = ref("");
 
 type SeatRow = { packageId: number; locationId: string; hotelId: string };
 const form = reactive<{
@@ -423,12 +439,41 @@ function locationName(id: number | string) {
 }
 
 function hotelName(id: number | string) {
+  const cached = Object.values(hotelsByDestination.value) as Hotel[][];
+  for (const list of cached) {
+    const hit = list.find(h => String(h.id) === String(id));
+    if (hit) return hit.name;
+  }
   return cms.hotels.find(h => String(h.id) === String(id))?.name ?? "";
 }
 
 function hotelsIn(locationId: string) {
   if (!locationId) return [];
+  const keyed = hotelsByDestination.value[locationId];
+  if (keyed) return keyed;
   return cms.hotels.filter(h => String(h.locationId) === String(locationId));
+}
+
+async function loadHotelsForDestination(locationId: string) {
+  if (!locationId) return;
+  hotelsLoadingFor.value = locationId;
+  try {
+    const list = await fetchHotelsForDestination(locationId);
+    hotelsByDestination.value = {
+      ...hotelsByDestination.value,
+      [locationId]: list
+    };
+  } catch (e) {
+    $q.notify({
+      type: "negative",
+      message:
+        e instanceof Error
+          ? e.message
+          : "Could not load hotels for this destination."
+    });
+  } finally {
+    if (hotelsLoadingFor.value === locationId) hotelsLoadingFor.value = "";
+  }
 }
 
 function placeLabel(locationIds: number[], hotelIds: number[]) {
@@ -467,8 +512,7 @@ function seatKinds(packageId: number) {
 
 function onDestinationChange(row: SeatRow) {
   row.hotelId = "";
-  // Ensure hotels for this destination are loaded (catalog may be stale).
-  void cms.ensureHotels();
+  void loadHotelsForDestination(row.locationId);
 }
 
 function canToggle(person: TeamMember) {
@@ -510,7 +554,6 @@ function openAdd() {
   blankForm();
   addMode.value = "invite";
   dialog.value = true;
-  void cms.ensureHotels(true);
   void cms.ensureLocations(true);
 }
 
@@ -600,15 +643,17 @@ async function submitAdd() {
       invites.value = await fetchInvites();
       $q.notify({ type: "positive", message: "Invite created." });
     } else {
-      await createTeamMember({
+      // POST /admin/invites mode=create — same contract as POST /admin/team.
+      const created = await createAccountViaInvite({
         name: form.name,
         email: form.email,
         password: form.password,
         packages: assignments()
       });
+      const member = mapTeamMember(created.admin);
+      team.value = [member, ...team.value.filter(p => p.id !== member.id)];
       dialog.value = false;
       blankForm();
-      team.value = await fetchTeam();
       $q.notify({
         type: "positive",
         message: "Account created — they can sign in at /admin/login now."

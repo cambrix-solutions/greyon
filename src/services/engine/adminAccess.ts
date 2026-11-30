@@ -5,7 +5,13 @@
  */
 import { engineAPI, getApiEndpoints } from "@/helpers/api";
 import { ApiError } from "@/helpers/api/createApiClient";
-import type { EngineAdmin } from "@/services/engine/mappers";
+import type { AdminAuthPayload } from "@/services/engine/adminAuth";
+import {
+  mapEngineHotel,
+  type EngineAdmin,
+  type EngineHotel
+} from "@/services/engine/mappers";
+import type { Hotel } from "@/types/greyon";
 
 export type RoleAction = "view" | "create" | "edit" | "delete";
 export const ROLE_ACTIONS: RoleAction[] = ["view", "create", "edit", "delete"];
@@ -165,34 +171,79 @@ export async function fetchInvites(): Promise<AdminInvite[]> {
   return invites ?? [];
 }
 
+export type PeopleAddMode = "invite" | "create";
+
+export type InviteModeResult = InviteResult & { mode: "invite" };
+export type CreateModeResult = AdminAuthPayload & { mode: "create" };
+export type PeopleAddResult = InviteModeResult | CreateModeResult;
+
+/**
+ * People → Add people. Same endpoint for both modes (greyon-back InviteController):
+ *  - mode=invite (default): { mode, invite, inviteUrl, emailSent }
+ *  - mode=create: { mode, admin, access, redirectTo } — account usable immediately
+ */
 export async function createInvite(input: {
+  mode?: "invite";
   email: string;
   name?: string | null;
   packages: SeatAssignment[];
-}): Promise<InviteResult> {
-  return engineAPI.post<InviteResult>("/admin/invites", input);
+}): Promise<InviteModeResult> {
+  const result = await engineAPI.post<InviteModeResult>("/admin/invites", {
+    mode: "invite",
+    email: input.email,
+    name: input.name ?? null,
+    packages: input.packages
+  });
+  return { ...result, mode: "invite" };
+}
+
+export async function createAccountViaInvite(input: {
+  email: string;
+  name: string;
+  password: string;
+  packages: SeatAssignment[];
+}): Promise<CreateModeResult> {
+  const result = await engineAPI.post<CreateModeResult>("/admin/invites", {
+    mode: "create",
+    email: input.email,
+    name: input.name,
+    password: input.password,
+    packages: input.packages
+  });
+  return { ...result, mode: "create" };
 }
 
 /**
- * Create a staff account immediately (People → Create account).
- * Backend: POST /admin/team (TeamController@store). With `password`, the
- * account is usable right away; without one the engine emails a reset link.
+ * Create a staff account immediately (alternate path).
+ * Backend: POST /admin/team — same create payload, returns
+ * { mode:"create", admin, access, redirectTo }.
  */
 export async function createTeamMember(input: {
   name: string;
   email: string;
   password: string;
   packages: SeatAssignment[];
-}): Promise<TeamMember> {
-  const { admin } = await engineAPI.post<{ admin: EngineAdmin }>(
-    "/admin/team",
-    {
-      name: input.name,
-      email: input.email,
-      password: input.password,
-      packages: input.packages
-    }
+}): Promise<CreateModeResult> {
+  const result = await engineAPI.post<CreateModeResult>("/admin/team", {
+    name: input.name,
+    email: input.email,
+    password: input.password,
+    packages: input.packages
+  });
+  return { ...result, mode: "create" };
+}
+
+/** Hotels for one destination — People Manager hotel select. */
+export async function fetchHotelsForDestination(
+  locationId: string | number
+): Promise<Hotel[]> {
+  const { hotels } = await engineAPI.get<{ hotels: EngineHotel[] }>(
+    `/admin/hotels?locationId=${encodeURIComponent(String(locationId))}`
   );
+  return (hotels ?? []).map(mapEngineHotel);
+}
+
+function mapTeamMember(admin: EngineAdmin): TeamMember {
   return {
     id: Number(admin.id),
     name: admin.name,
@@ -207,6 +258,8 @@ export async function createTeamMember(input: {
     }))
   };
 }
+
+export { mapTeamMember };
 
 export async function resendInvite(id: number): Promise<InviteResult> {
   return engineAPI.post<InviteResult>(`/admin/invites/${id}/resend`);
@@ -241,15 +294,25 @@ export async function previewInvite(token: string): Promise<InvitePreview> {
   }
 }
 
-/** Full-page redirect target for "Continue with Google" (engine starts OAuth). */
+/**
+ * Full-page redirect for "Continue with Google". Prefer the absolute engine
+ * origin (ENGINE_PUBLIC_URL) so OAuth is not started against a relative proxy.
+ * Invite accept: `/admin/auth/google/redirect?invite=TOKEN`.
+ */
 export function adminGoogleRedirectUrl(inviteToken?: string): string {
-  const base = getApiEndpoints().ENGINE_URL.replace(/\/$/, "");
+  const endpoints = getApiEndpoints();
+  const base = (endpoints.ENGINE_PUBLIC_URL || endpoints.ENGINE_URL).replace(
+    /\/$/,
+    ""
+  );
   const query = inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : "";
   return `${base}/admin/auth/google/redirect${query}`;
 }
 
-export async function exchangeAdminGoogleTicket(ticket: string) {
-  return engineAPI.post<{ admin: EngineAdmin }>("/admin/auth/google/exchange", {
+export async function exchangeAdminGoogleTicket(
+  ticket: string
+): Promise<AdminAuthPayload> {
+  return engineAPI.post<AdminAuthPayload>("/admin/auth/google/exchange", {
     ticket
   });
 }

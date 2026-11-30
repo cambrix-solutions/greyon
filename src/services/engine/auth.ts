@@ -1,4 +1,5 @@
 import { engineAPI } from "@/helpers/api";
+import type { AdminAuthPayload } from "@/services/engine/adminAuth";
 import type { EngineAdmin, EngineDeveloper } from "@/services/engine/mappers";
 
 export async function adminLogin(
@@ -6,7 +7,7 @@ export async function adminLogin(
   password: string,
   remember = true
 ) {
-  return engineAPI.post<{ admin: EngineAdmin }>("/admin/login", {
+  return engineAPI.post<AdminAuthPayload>("/admin/login", {
     email,
     password,
     remember
@@ -14,7 +15,7 @@ export async function adminLogin(
 }
 
 export async function adminMe() {
-  return engineAPI.get<{ admin: EngineAdmin }>("/admin/me");
+  return engineAPI.get<AdminAuthPayload>("/admin/me");
 }
 
 export async function adminLogout() {
@@ -40,3 +41,6 @@ export async function developerMe() {
 export async function developerLogout() {
   return engineAPI.post<{ message: string }>("/developer/logout");
 }
+
+/** @deprecated Prefer AdminAuthPayload — kept for callers that only need admin. */
+export type { EngineAdmin };

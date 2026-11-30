@@ -86,7 +86,8 @@ const googleError = computed(() => {
   return googleErrors[code] ?? "Google sign-in did not work for this account.";
 });
 
-function safeAdminRedirect() {
+/** Explicit ?redirect= into /admin/*, else engine redirectTo / staff home. */
+function landingPath(engineRedirect?: string | null) {
   const raw = route.query.redirect;
   if (
     typeof raw === "string" &&
@@ -96,13 +97,13 @@ function safeAdminRedirect() {
   ) {
     return raw;
   }
-  return resolveAdminHome(auth);
+  return resolveAdminHome(auth, engineRedirect);
 }
 
 function leaveIfAuthed() {
   auth.hydrate();
   if (!auth.isAuthenticated) return false;
-  void router.replace(safeAdminRedirect());
+  void router.replace(landingPath());
   return true;
 }
 
@@ -123,7 +124,9 @@ async function onSubmit() {
       error.value = "Sign-in succeeded but the session was cleared. Try again.";
       return;
     }
-    await router.replace(safeAdminRedirect());
+    await router.replace(
+      landingPath("redirectTo" in result ? result.redirectTo : undefined)
+    );
   } finally {
     submitting.value = false;
   }
