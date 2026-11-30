@@ -105,9 +105,12 @@ import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AuthShell from "@/components/AuthShell.vue";
 import { consumeAuthRedirect, setAuthRedirect } from "@/helpers/authRedirect";
+import { useAuthStore } from "@/stores/auth-store";
 import { useCustomerStore } from "@/stores/customer-store";
+import { resolveAdminHome } from "@/utils/adminHome";
 
 const customer = useCustomerStore();
+const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 
@@ -126,6 +129,13 @@ const errorMessages: Record<string, string> = {
 
 onMounted(() => {
   customer.hydrate();
+  auth.hydrate();
+  // Staff who already have an admin session should land in the dashboard,
+  // not the guest account area.
+  if (auth.isAuthenticated) {
+    void router.replace(resolveAdminHome(auth));
+    return;
+  }
   const redirect =
     typeof route.query.redirect === "string" ? route.query.redirect : null;
   if (redirect) setAuthRedirect(redirect);

@@ -57,6 +57,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { adminGoogleRedirectUrl } from "@/services/engine/adminAccess";
 import { useAuthStore } from "@/stores/auth-store";
+import { resolveAdminHome } from "@/utils/adminHome";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -85,16 +86,24 @@ const googleError = computed(() => {
   return googleErrors[code] ?? "Google sign-in did not work for this account.";
 });
 
+/** Explicit ?redirect= into /admin/*, else engine redirectTo / staff home. */
+function landingPath(engineRedirect?: string | null) {
+  const raw = route.query.redirect;
+  if (
+    typeof raw === "string" &&
+    raw.startsWith("/") &&
+    !raw.startsWith("//") &&
+    (raw === "/admin" || raw.startsWith("/admin/"))
+  ) {
+    return raw;
+  }
+  return resolveAdminHome(auth, engineRedirect);
+}
+
 function leaveIfAuthed() {
   auth.hydrate();
   if (!auth.isAuthenticated) return false;
-  const redirect =
-    typeof route.query.redirect === "string" &&
-    route.query.redirect.startsWith("/") &&
-    !route.query.redirect.startsWith("//")
-      ? route.query.redirect
-      : "/admin";
-  void router.replace(redirect);
+  void router.replace(landingPath());
   return true;
 }
 
@@ -115,12 +124,9 @@ async function onSubmit() {
       error.value = "Sign-in succeeded but the session was cleared. Try again.";
       return;
     }
-    const redirect =
-      typeof route.query.redirect === "string" &&
-      route.query.redirect.startsWith("/")
-        ? route.query.redirect
-        : "/admin";
-    await router.replace(redirect);
+    await router.replace(
+      landingPath("redirectTo" in result ? result.redirectTo : undefined)
+    );
   } finally {
     submitting.value = false;
   }

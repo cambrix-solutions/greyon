@@ -6,6 +6,7 @@ export {
   engineAPI
 } from "@/services/api";
 export * from "@/services/engine/auth";
+export * from "@/services/engine/adminAuth";
 export * from "@/services/engine/frontAuth";
 export * from "@/services/engine/publicCatalog";
 export * from "@/services/engine/reviews";

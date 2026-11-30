@@ -792,14 +792,42 @@ function remove(id: string) {
   });
 }
 
+let syncingFromRoute = false;
+let queryTimer: ReturnType<typeof setTimeout> | undefined;
+
 function syncQuery() {
-  const next: Record<string, string> = {};
-  if (statusFilter.value !== "all") next.status = statusFilter.value;
-  if (locationFilter.value !== "all") next.locationId = locationFilter.value;
-  if (featuredOnly.value) next.featured = "1";
-  const q = (query.value ?? "").trim();
-  if (q) next.q = q;
-  void router.replace({ query: next });
+  if (syncingFromRoute) return;
+  clearTimeout(queryTimer);
+  queryTimer = setTimeout(() => {
+    if (syncingFromRoute) return;
+    const next: Record<string, string> = {};
+    if (statusFilter.value !== "all") next.status = statusFilter.value;
+    if (locationFilter.value !== "all") next.locationId = locationFilter.value;
+    if (featuredOnly.value) next.featured = "1";
+    const q = (query.value ?? "").trim();
+    if (q) next.q = q;
+    const cur = route.query;
+    const same =
+      Object.keys(next).length === Object.keys(cur).length &&
+      Object.keys(next).every(k => String(cur[k] ?? "") === next[k]);
+    if (same) return;
+    void router.replace({ query: next });
+  }, 300);
+}
+
+function applyRouteQuery() {
+  syncingFromRoute = true;
+  const s = String(route.query.status || "");
+  if (cms.statusOptions.includes(s as ContentStatus)) statusFilter.value = s;
+  else if (!s) statusFilter.value = "all";
+  const loc = String(route.query.locationId || "");
+  if (cms.locations.some(l => l.id === loc)) locationFilter.value = loc;
+  else if (!loc) locationFilter.value = "all";
+  featuredOnly.value = route.query.featured === "1";
+  query.value = typeof route.query.q === "string" ? route.query.q : "";
+  queueMicrotask(() => {
+    syncingFromRoute = false;
+  });
 }
 
 onMounted(async () => {
@@ -808,15 +836,20 @@ onMounted(async () => {
     cms.ensureLocations(),
     cms.ensureRoomTypes()
   ]);
-  const s = String(route.query.status || "");
-  if (cms.statusOptions.includes(s as ContentStatus)) statusFilter.value = s;
-  const loc = String(route.query.locationId || "");
-  if (cms.locations.some(l => l.id === loc)) locationFilter.value = loc;
-  featuredOnly.value = route.query.featured === "1";
-  if (typeof route.query.q === "string") query.value = route.query.q;
+  applyRouteQuery();
   if (route.query.create === "1") openCreate();
 });
 
+watch(
+  () =>
+    [
+      route.query.status,
+      route.query.locationId,
+      route.query.featured,
+      route.query.q
+    ] as const,
+  applyRouteQuery
+);
 watch([statusFilter, locationFilter, featuredOnly, query], syncQuery);
 </script>
 

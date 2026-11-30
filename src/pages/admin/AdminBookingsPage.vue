@@ -579,18 +579,23 @@ watch(
   () => [route.query.status, route.query.q, route.query.create] as const,
   applyRouteQuery
 );
+let queryTimer: ReturnType<typeof setTimeout> | undefined;
 watch([statusFilter, query], () => {
   if (syncingFromRoute) return;
-  const next = { ...route.query } as Record<
-    string,
-    string | string[] | undefined
-  >;
-  if (statusFilter.value === "all") delete next.status;
-  else next.status = statusFilter.value;
-  const q = (query.value ?? "").trim();
-  if (q) next.q = q;
-  else delete next.q;
-  void router.replace({ query: next });
+  clearTimeout(queryTimer);
+  queryTimer = setTimeout(() => {
+    if (syncingFromRoute) return;
+    const next = { ...route.query } as Record<
+      string,
+      string | string[] | undefined
+    >;
+    if (statusFilter.value === "all") delete next.status;
+    else next.status = statusFilter.value;
+    const q = (query.value ?? "").trim();
+    if (q) next.q = q;
+    else delete next.q;
+    void router.replace({ query: next });
+  }, 300);
 });
 
 const createOpen = ref(false);

@@ -352,7 +352,8 @@
     <q-page-container class="admin-page-container">
       <router-view v-slot="{ Component, route: r }">
         <transition name="gy-page" mode="out-in">
-          <component :is="Component" :key="r.fullPath" />
+          <!-- Key on path (not fullPath) so typing in ?q= filters does not remount. -->
+          <component :is="Component" :key="r.path" />
         </transition>
       </router-view>
     </q-page-container>

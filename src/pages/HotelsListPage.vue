@@ -104,6 +104,7 @@
                 placeholder="Apartel name"
                 autocomplete="off"
                 enterkeyhint="search"
+                @keydown.enter.prevent
               />
             </label>
             <label class="field">
@@ -291,30 +292,63 @@ function hasCoords(hotel: Hotel) {
   );
 }
 
-function applyLocationSlugFromQuery() {
+let syncingFromRoute = false;
+let filterTimer: ReturnType<typeof setTimeout> | undefined;
+
+function applyFiltersFromQuery() {
+  syncingFromRoute = true;
   const slug =
     typeof route.query.locationSlug === "string"
       ? route.query.locationSlug
       : "";
   if (!slug) {
     locationFilter.value = "";
-    return;
+  } else {
+    const loc = cms.publishedLocations.find(l => l.slug === slug);
+    if (loc) locationFilter.value = loc.id;
   }
-  const loc = cms.publishedLocations.find(l => l.slug === slug);
-  if (loc) locationFilter.value = loc.id;
+  keyword.value = typeof route.query.q === "string" ? route.query.q : "";
+  queueMicrotask(() => {
+    syncingFromRoute = false;
+  });
+}
+
+/** Push destination + keyword together so they stay combined in the URL. */
+function pushFiltersToQuery(opts?: {
+  immediate?: boolean;
+  keepScroll?: boolean;
+}) {
+  if (syncingFromRoute) return;
+  const y = opts?.keepScroll ? window.scrollY : null;
+  const run = () => {
+    if (syncingFromRoute) return;
+    const loc = cms.publishedLocations.find(l => l.id === locationFilter.value);
+    const nextQuery = { ...route.query } as Record<string, string | string[]>;
+    if (loc) nextQuery.locationSlug = loc.slug;
+    else delete nextQuery.locationSlug;
+    const q = keyword.value.trim();
+    if (q) nextQuery.q = q;
+    else delete nextQuery.q;
+    const same =
+      String(route.query.locationSlug ?? "") ===
+        String(nextQuery.locationSlug ?? "") &&
+      String(route.query.q ?? "") === String(nextQuery.q ?? "");
+    if (same) return;
+    void router.replace({ query: nextQuery }).then(() => {
+      if (y != null) {
+        window.scrollTo(0, y);
+        requestAnimationFrame(() => window.scrollTo(0, y));
+      }
+    });
+  };
+  clearTimeout(filterTimer);
+  if (opts?.immediate) run();
+  else filterTimer = setTimeout(run, 300);
 }
 
 function setLocation(id: string) {
-  const y = window.scrollY;
   locationFilter.value = id;
-  const loc = cms.publishedLocations.find(l => l.id === id);
-  const nextQuery = { ...route.query } as Record<string, string | string[]>;
-  if (loc) nextQuery.locationSlug = loc.slug;
-  else delete nextQuery.locationSlug;
-  void router.replace({ query: nextQuery }).then(() => {
-    window.scrollTo(0, y);
-    requestAnimationFrame(() => window.scrollTo(0, y));
-  });
+  pushFiltersToQuery({ immediate: true, keepScroll: true });
 }
 
 function chooseDestination(id: string) {
@@ -336,13 +370,20 @@ onMounted(() => {
   if (queryHasSearchFields(route.query)) {
     booking.setSearch(searchParamsFromQuery(route.query));
   }
-  applyLocationSlugFromQuery();
+  applyFiltersFromQuery();
 });
 
 watch(
-  () => [route.query.locationSlug, cms.publishedLocations.length] as const,
-  () => applyLocationSlugFromQuery()
+  () =>
+    [
+      route.query.locationSlug,
+      route.query.q,
+      cms.publishedLocations.length
+    ] as const,
+  () => applyFiltersFromQuery()
 );
+
+watch(keyword, () => pushFiltersToQuery());
 
 const mastImage = computed(() => {
   const featured = cms.publishedHotels.find(
