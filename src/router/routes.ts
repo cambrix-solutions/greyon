@@ -1,6 +1,7 @@
 import type { RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCustomerStore } from "@/stores/customer-store";
+import { resolveAdminHome } from "@/utils/adminHome";
 
 const routes: RouteRecordRaw[] = [
   {
@@ -411,7 +412,11 @@ export function setupRouterGuards(
     const auth = useAuthStore();
 
     // Already signed in as admin/developer → skip login screens.
-    if (to.name === "admin-login" || to.name === "developer-login") {
+    if (
+      to.name === "admin-login" ||
+      to.name === "admin-sign-in" ||
+      to.name === "developer-login"
+    ) {
       auth.hydrate();
       if (auth.isAuthenticated) {
         const raw = to.query.redirect;
@@ -419,12 +424,15 @@ export function setupRouterGuards(
           typeof raw === "string" &&
           raw.startsWith("/") &&
           !raw.startsWith("//") &&
+          (raw === "/admin" || raw.startsWith("/admin/")) &&
           raw !== "/admin/login" &&
           !raw.startsWith("/admin/login/") &&
+          raw !== "/admin/sign-in" &&
+          !raw.startsWith("/admin/sign-in/") &&
           raw !== "/developer/login" &&
           !raw.startsWith("/developer/login/")
             ? raw
-            : { name: "admin-dashboard" as const };
+            : resolveAdminHome(auth);
         return redirect;
       }
       return true;

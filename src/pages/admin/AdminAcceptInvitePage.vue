@@ -69,6 +69,7 @@ import {
   type InvitePreview
 } from "@/services/engine/adminAccess";
 import { useAuthStore } from "@/stores/auth-store";
+import { resolveAdminHome } from "@/utils/adminHome";
 
 /**
  * Two steps of "Invite by Google":
@@ -114,7 +115,8 @@ onMounted(async () => {
       error.value = "This account has no role yet. Ask your admin to add one.";
       return;
     }
-    await router.replace("/admin");
+    // Staff seats (manager, hotel desk, admin, …) land on the admin workspace.
+    await router.replace(resolveAdminHome(auth));
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Google sign-in failed.";
   }

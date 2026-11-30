@@ -16,7 +16,7 @@
           no-caps
           color="primary"
           label="Back to dashboard"
-          to="/admin"
+          :to="adminHome"
         />
         <q-btn outline no-caps color="primary" label="Go home" to="/" />
       </div>
@@ -28,6 +28,7 @@
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "@/stores/auth-store";
+import { resolveAdminHome } from "@/utils/adminHome";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -36,6 +37,7 @@ const message = computed(() =>
   typeof route.query.message === "string" ? route.query.message : ""
 );
 const isAdmin = computed(() => auth.isAuthenticated);
+const adminHome = computed(() => resolveAdminHome(auth));
 </script>
 
 <style scoped>

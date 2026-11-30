@@ -627,12 +627,22 @@ onMounted(async () => {
   if (route.query.create === "1") openCreate();
 });
 
+let queryTimer: ReturnType<typeof setTimeout> | undefined;
+
 watch([hotelFilter, statusFilter, query], () => {
-  const next: Record<string, string> = {};
-  if (hotelFilter.value !== "all") next.hotelId = hotelFilter.value;
-  if (statusFilter.value !== "all") next.status = statusFilter.value;
-  if (query.value.trim()) next.q = query.value.trim();
-  void router.replace({ query: next });
+  clearTimeout(queryTimer);
+  queryTimer = setTimeout(() => {
+    const next: Record<string, string> = {};
+    if (hotelFilter.value !== "all") next.hotelId = hotelFilter.value;
+    if (statusFilter.value !== "all") next.status = statusFilter.value;
+    if (query.value.trim()) next.q = query.value.trim();
+    const cur = route.query;
+    const same =
+      Object.keys(next).length === Object.keys(cur).length &&
+      Object.keys(next).every(k => String(cur[k] ?? "") === next[k]);
+    if (same) return;
+    void router.replace({ query: next });
+  }, 300);
 });
 </script>
 

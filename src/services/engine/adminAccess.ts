@@ -173,6 +173,41 @@ export async function createInvite(input: {
   return engineAPI.post<InviteResult>("/admin/invites", input);
 }
 
+/**
+ * Create a staff account immediately (People → Create account).
+ * Backend: POST /admin/team (TeamController@store). With `password`, the
+ * account is usable right away; without one the engine emails a reset link.
+ */
+export async function createTeamMember(input: {
+  name: string;
+  email: string;
+  password: string;
+  packages: SeatAssignment[];
+}): Promise<TeamMember> {
+  const { admin } = await engineAPI.post<{ admin: EngineAdmin }>(
+    "/admin/team",
+    {
+      name: input.name,
+      email: input.email,
+      password: input.password,
+      packages: input.packages
+    }
+  );
+  return {
+    id: Number(admin.id),
+    name: admin.name,
+    email: admin.email,
+    status: admin.status,
+    packages: (admin.packages ?? []).map(p => ({
+      id: Number(p.id),
+      name: p.name,
+      roleNames: (p.roles ?? []).map(r => r.name),
+      locationIds: (p.locationIds ?? []).map(Number),
+      hotelIds: (p.hotelIds ?? []).map(Number)
+    }))
+  };
+}
+
 export async function resendInvite(id: number): Promise<InviteResult> {
   return engineAPI.post<InviteResult>(`/admin/invites/${id}/resend`);
 }

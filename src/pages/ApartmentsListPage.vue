@@ -163,6 +163,7 @@
               placeholder="Apartment name"
               autocomplete="off"
               enterkeyhint="search"
+              @keydown.enter.prevent
             />
           </label>
           <label class="field">
@@ -431,40 +432,75 @@ function onRailKey(event: KeyboardEvent) {
   goToPanel(activeIndex.value + (event.key === "ArrowRight" ? 1 : -1));
 }
 
-function applyLocationSlugFromQuery() {
+let syncingFromRoute = false;
+let filterTimer: ReturnType<typeof setTimeout> | undefined;
+
+function applyFiltersFromQuery() {
+  syncingFromRoute = true;
   const slug =
     typeof route.query.locationSlug === "string"
       ? route.query.locationSlug
       : "";
   if (!slug) {
     locationFilter.value = "";
-    return;
+  } else {
+    const loc = cms.publishedLocations.find(item => item.slug === slug);
+    if (loc) locationFilter.value = loc.id;
   }
-  const loc = cms.publishedLocations.find(item => item.slug === slug);
-  if (loc) locationFilter.value = loc.id;
+  keyword.value = typeof route.query.q === "string" ? route.query.q : "";
+  queueMicrotask(() => {
+    syncingFromRoute = false;
+  });
+}
+
+function pushFiltersToQuery(immediate = false) {
+  if (syncingFromRoute) return;
+  const run = () => {
+    if (syncingFromRoute) return;
+    const loc = cms.publishedLocations.find(
+      item => item.id === locationFilter.value
+    );
+    const nextQuery = { ...route.query } as Record<string, string | string[]>;
+    if (loc) nextQuery.locationSlug = loc.slug;
+    else delete nextQuery.locationSlug;
+    const q = keyword.value.trim();
+    if (q) nextQuery.q = q;
+    else delete nextQuery.q;
+    const same =
+      String(route.query.locationSlug ?? "") ===
+        String(nextQuery.locationSlug ?? "") &&
+      String(route.query.q ?? "") === String(nextQuery.q ?? "");
+    if (same) return;
+    void router.replace({ query: nextQuery });
+  };
+  clearTimeout(filterTimer);
+  if (immediate) run();
+  else filterTimer = setTimeout(run, 300);
 }
 
 function onLocationChange(value: string | null) {
-  const id = value ?? "";
-  locationFilter.value = id;
-  const loc = cms.publishedLocations.find(item => item.id === id);
-  const nextQuery = { ...route.query } as Record<string, string | string[]>;
-  if (loc) nextQuery.locationSlug = loc.slug;
-  else delete nextQuery.locationSlug;
-  void router.replace({ query: nextQuery });
+  locationFilter.value = value ?? "";
+  pushFiltersToQuery(true);
 }
 
 onMounted(() => {
   if (queryHasSearchFields(route.query)) {
     booking.setSearch(searchParamsFromQuery(route.query));
   }
-  applyLocationSlugFromQuery();
+  applyFiltersFromQuery();
 });
 
 watch(
-  () => cms.publishedLocations.length,
-  () => applyLocationSlugFromQuery()
+  () =>
+    [
+      route.query.locationSlug,
+      route.query.q,
+      cms.publishedLocations.length
+    ] as const,
+  () => applyFiltersFromQuery()
 );
+
+watch(keyword, () => pushFiltersToQuery());
 </script>
 
 <style src="@/components/home/home-motion.css"></style>
