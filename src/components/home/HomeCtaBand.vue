@@ -111,7 +111,7 @@ const image = computed(() => {
 .cta__copy {
   position: relative;
   z-index: 1;
-  width: min(980px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   margin: 0 auto;
   padding: clamp(4rem, 8vw, 5.5rem) 0 clamp(2.75rem, 5.5vw, 4rem);
 }

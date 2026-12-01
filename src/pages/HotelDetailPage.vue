@@ -1069,7 +1069,7 @@ async function openRoom(roomTypeId: string) {
 }
 
 .rooms__wrap {
-  width: min(1280px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   margin-inline: auto;
 }
 

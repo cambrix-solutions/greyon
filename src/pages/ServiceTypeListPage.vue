@@ -216,7 +216,7 @@ onMounted(() => {
 }
 
 .listing-wrap {
-  width: min(1120px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   margin-inline: auto;
   min-width: 0;
   max-width: 100%;

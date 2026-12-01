@@ -123,7 +123,7 @@ function hotelsFor(locationId: string) {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem 2rem;
-  width: min(1100px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   margin: 0 auto 1.35rem;
 }
 
@@ -160,7 +160,7 @@ function hotelsFor(locationId: string) {
 }
 
 .stack {
-  width: min(1040px, calc(100% - 2rem));
+  width: var(--gy-page-width);
   margin: 0 auto;
 }
 

@@ -129,7 +129,7 @@
 
 .story-luxe .layers__stage {
   position: relative;
-  width: min(1240px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   height: min(92vh, 54rem);
   margin-inline: auto;
 }

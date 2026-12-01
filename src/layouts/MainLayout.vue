@@ -26,7 +26,7 @@
         </router-link>
 
         <div class="gy-header__center">
-          <!-- Desktop (≥1100): all eight links stay in their own track. -->
+          <!-- Desktop (≥1100): primary links stay in their own track. -->
           <nav class="gy-nav">
             <router-link
               to="/"
@@ -73,12 +73,6 @@
               $t("nav.location")
             }}</router-link>
             <router-link to="/map" class="gy-nav__link">Map</router-link>
-            <router-link
-              v-if="auth.featureEnabled('booking_public')"
-              to="/booking"
-              class="gy-nav__link"
-              >{{ $t("nav.booking") }}</router-link
-            >
             <router-link
               v-if="auth.featureEnabled('contact_public')"
               to="/contact"
@@ -437,9 +431,6 @@ const drawerSecondaryLinks = computed(() => {
     { label: "Destination", to: "/locations", icon: "place" as const },
     { label: "Map", to: "/map", icon: "map" as const }
   ];
-  if (auth.featureEnabled("booking_public")) {
-    items.push({ label: t("nav.booking"), to: "/booking", icon: "event" });
-  }
   if (auth.featureEnabled("contact_public")) {
     items.push({ label: t("nav.contact"), to: "/contact", icon: "mail" });
   }
@@ -617,7 +608,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  /* Wider than the 1200px page column so logo, nav, and actions each fit. */
+  /* Slightly wider than the page column so logo, nav, and actions each fit. */
   width: min(1680px, calc(100% - 1.5rem));
   max-width: 1680px;
   gap: clamp(0.45rem, 1vw, 1rem);
