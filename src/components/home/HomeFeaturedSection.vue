@@ -429,7 +429,7 @@ function showBed(room: RoomType) {
 .property__float {
   position: relative;
   z-index: 4;
-  width: min(760px, calc(100% - 2rem));
+  width: var(--gy-page-width);
   margin: -11rem auto 0;
   padding-bottom: 0.25rem;
 }
@@ -484,7 +484,7 @@ function showBed(room: RoomType) {
 }
 
 .rooms__head {
-  padding: 1.15rem clamp(1.2rem, 4vw, 3rem) 0.5rem;
+  padding: 1.15rem var(--gy-page-gutter) 0.5rem;
 }
 
 .eyebrow {
@@ -515,7 +515,7 @@ function showBed(room: RoomType) {
 .rooms__track {
   display: flex;
   gap: 1rem;
-  padding: 0.5rem clamp(1.2rem, 4vw, 3rem) 0.4rem;
+  padding: 0.5rem var(--gy-page-gutter) 0.4rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;

@@ -392,7 +392,7 @@ function scrollToJourney() {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem 1.5rem;
-  width: min(1240px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   margin-inline: auto;
 }
 
@@ -447,7 +447,7 @@ function scrollToJourney() {
 }
 
 .journey__progress {
-  width: min(1240px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   height: 2px;
   margin-inline: auto;
   background: rgba(255, 255, 255, 0.16);

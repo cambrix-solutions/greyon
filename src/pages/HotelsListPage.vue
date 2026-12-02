@@ -497,7 +497,7 @@ const showError = computed(
 }
 
 .listing-wrap {
-  width: min(1240px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   margin-inline: auto;
 }
 
