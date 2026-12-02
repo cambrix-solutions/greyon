@@ -175,7 +175,10 @@
                     >
                       {{ formatDate(item.publishedAt) }}
                     </p>
-                    <span class="text-link"><span>Read story</span></span>
+                    <span class="text-link news-read">
+                      <span>Read story</span>
+                      <span class="news-read__arrow" aria-hidden="true">→</span>
+                    </span>
                   </div>
                 </router-link>
               </div>
@@ -224,7 +227,10 @@
               <span v-if="item.excerpt" class="archive-card__excerpt">{{
                 item.excerpt
               }}</span>
-              <span class="text-link"><span>Read story</span></span>
+              <span class="text-link news-read">
+                <span>Read story</span>
+                <span class="news-read__arrow" aria-hidden="true">→</span>
+              </span>
             </span>
           </router-link>
         </div>

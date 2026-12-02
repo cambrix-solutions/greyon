@@ -883,6 +883,52 @@ onUnmounted(() => {
 }
 
 /* Full nav from 1100px. Below that, the drawer takes over. */
+@media (min-width: 1100px) {
+  /*
+   * Equal side columns keep the link row on the viewport center.
+   * The bar itself is centered, so the middle column is the horizontal
+   * center no matter how wide the logo or the action buttons are.
+   */
+  .gy-header__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    justify-content: stretch;
+    column-gap: 0.75rem;
+  }
+
+  .gy-logo {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .gy-header__center {
+    grid-column: 2;
+    flex: none;
+    width: max-content;
+    max-width: 100%;
+    justify-self: center;
+  }
+
+  .gy-nav {
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .gy-header__actions {
+    grid-column: 3;
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .gy-header__search-trigger {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+  }
+}
+
 @media (max-width: 1099px) {
   .gy-nav {
     display: none !important;
