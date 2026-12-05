@@ -30,6 +30,14 @@
   --gy-text-4xl: clamp(1.75rem, 1.4rem + 1vw, 2.25rem);
   --gy-text-display: clamp(2.25rem, 1.6rem + 2vw, 3.25rem);
   --gy-text-stat: 1.2rem;
+  /* Public page column. Sits close to the viewport edge, like the amenities
+     band, and caps on very wide screens so lines stay comfortable. */
+  --gy-page-max: 1600px;
+  --gy-page-gutter: clamp(1rem, 3vw, 3.5rem);
+  --gy-page-width: min(
+    var(--gy-page-max),
+    calc(100% - 2 * var(--gy-page-gutter))
+  );
 }
 
 /* Square corners (client feedback 12 Nov 2026). Circles stay on avatars, map pins, and dots. */
@@ -85,7 +93,7 @@ a {
 }
 
 .gy-container {
-  width: min(1200px, calc(100% - 2.75rem));
+  width: var(--gy-page-width);
   margin-inline: auto;
 }
 

@@ -11,8 +11,9 @@
           unelevated
           no-caps
           color="primary"
-          label="Invite by Google"
-          @click="focusInvite"
+          icon="person_add"
+          label="Add people"
+          @click="openAdd"
         />
       </template>
     </AdminPageHeader>
@@ -68,147 +69,6 @@
           </tr>
         </tbody>
       </table>
-    </section>
-
-    <section
-      v-if="auth.canDo('users', 'create')"
-      ref="inviteSection"
-      class="gy-adm-panel"
-    >
-      <form class="gy-adm-panel__body" @submit.prevent="sendInvite">
-        <h2 class="gy-adm-panel__title">Invite by Google</h2>
-
-        <p v-if="lastLink" class="gy-adm-notice">
-          <strong>Invite link (shown once):</strong>
-          {{ lastLink.url }}
-          <br />
-          <span class="gy-adm-muted">{{
-            lastLink.emailSent
-              ? `Also emailed to ${lastLink.email}.`
-              : `Email could not be sent — copy this link to ${lastLink.email}.`
-          }}</span>
-          <br />
-          <button type="button" class="gy-adm-link" @click="copyLink">
-            Copy link
-          </button>
-        </p>
-
-        <div class="gy-adm-grid">
-          <div class="gy-adm-field">
-            <label class="gy-adm-label" for="inv-email">Google email</label>
-            <input
-              id="inv-email"
-              v-model.trim="invite.email"
-              type="email"
-              class="gy-adm-input"
-              required
-              autocomplete="off"
-            />
-          </div>
-          <div class="gy-adm-field">
-            <label class="gy-adm-label" for="inv-name">Name (optional)</label>
-            <input
-              id="inv-name"
-              v-model.trim="invite.name"
-              class="gy-adm-input"
-              autocomplete="off"
-            />
-          </div>
-        </div>
-
-        <div
-          v-for="(row, idx) in invite.seats"
-          :key="idx"
-          class="gy-adm-grid people-seat"
-        >
-          <div class="gy-adm-field">
-            <label class="gy-adm-label" :for="`inv-seat-${idx}`">Seat</label>
-            <select
-              :id="`inv-seat-${idx}`"
-              v-model.number="row.packageId"
-              class="gy-adm-input"
-              required
-            >
-              <option :value="0" disabled>Choose a role</option>
-              <option v-for="seat in seats" :key="seat.id" :value="seat.id">
-                {{ seat.name }}{{ seat.isSystem ? "" : " (custom)" }}
-              </option>
-            </select>
-          </div>
-          <div class="gy-adm-field">
-            <label class="gy-adm-label" :for="`inv-dest-${idx}`"
-              >Destination</label
-            >
-            <select
-              :id="`inv-dest-${idx}`"
-              v-model="row.locationId"
-              class="gy-adm-input"
-              required
-              @change="row.hotelId = ''"
-            >
-              <option value="" disabled>Choose a destination</option>
-              <option
-                v-for="loc in cms.locations"
-                :key="loc.id"
-                :value="loc.id"
-              >
-                {{ loc.name }}
-              </option>
-            </select>
-          </div>
-          <div class="gy-adm-field">
-            <label class="gy-adm-label" :for="`inv-hotel-${idx}`">
-              Hotel{{ seatKinds(row.packageId).hotelOnly ? "" : " (optional)" }}
-            </label>
-            <select
-              :id="`inv-hotel-${idx}`"
-              v-model="row.hotelId"
-              class="gy-adm-input"
-              :required="seatKinds(row.packageId).hotelOnly"
-              :disabled="seatKinds(row.packageId).locationOnly"
-            >
-              <option value="" :disabled="seatKinds(row.packageId).hotelOnly">
-                {{
-                  seatKinds(row.packageId).hotelOnly
-                    ? "Choose a hotel"
-                    : "Whole destination"
-                }}
-              </option>
-              <option
-                v-for="hotel in hotelsIn(row.locationId)"
-                :key="hotel.id"
-                :value="hotel.id"
-              >
-                {{ hotel.name }}
-              </option>
-            </select>
-          </div>
-          <div class="gy-adm-field people-seat__remove">
-            <button
-              v-if="invite.seats.length > 1"
-              type="button"
-              class="gy-adm-link gy-adm-link--danger"
-              @click="invite.seats.splice(idx, 1)"
-            >
-              Remove this role
-            </button>
-          </div>
-        </div>
-
-        <p v-if="inviteError" class="people-error">{{ inviteError }}</p>
-
-        <div class="gy-adm-row">
-          <button type="submit" class="gy-adm-btn" :disabled="sending">
-            {{ sending ? "Sending…" : "Send invite" }}
-          </button>
-          <button type="button" class="gy-adm-link" @click="addSeatRow">
-            + Add another role
-          </button>
-          <span class="gy-adm-muted" style="font-size: 0.82rem"
-            >The link is shown once and is also emailed.</span
-          >
-        </div>
-      </form>
     </section>
 
     <section class="gy-adm-panel gy-adm-scroll">
@@ -277,19 +137,229 @@
         </tbody>
       </table>
     </section>
+
+    <AdminDialog
+      v-model="dialog"
+      size="xl"
+      icon="person_add"
+      eyebrow="Access"
+      title="Add people"
+      :subtitle="
+        addMode === 'invite'
+          ? 'Send a Google invite link. They pick their password when they accept.'
+          : 'Create an account with a password — usable right away.'
+      "
+    >
+      <div class="people-mode" role="tablist" aria-label="How to add">
+        <button
+          type="button"
+          role="tab"
+          class="people-mode__btn"
+          :class="{ 'is-active': addMode === 'invite' }"
+          :aria-selected="addMode === 'invite'"
+          @click="addMode = 'invite'"
+        >
+          Invite by email
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="people-mode__btn"
+          :class="{ 'is-active': addMode === 'create' }"
+          :aria-selected="addMode === 'create'"
+          @click="addMode = 'create'"
+        >
+          Create account
+        </button>
+      </div>
+
+      <p v-if="lastLink" class="gy-adm-notice people-notice">
+        <strong>Invite link (shown once):</strong>
+        {{ lastLink.url }}
+        <br />
+        <span class="gy-adm-muted">{{
+          lastLink.emailSent
+            ? `Also emailed to ${lastLink.email}.`
+            : `Email could not be sent — copy this link to ${lastLink.email}.`
+        }}</span>
+        <br />
+        <button type="button" class="gy-adm-link" @click="copyLink">
+          Copy link
+        </button>
+      </p>
+
+      <div class="gy-adm-grid">
+        <div class="gy-adm-field">
+          <label class="gy-adm-label" for="add-email">
+            {{ addMode === "invite" ? "Google email" : "Email" }}
+          </label>
+          <input
+            id="add-email"
+            v-model.trim="form.email"
+            type="email"
+            class="gy-adm-input"
+            required
+            autocomplete="off"
+          />
+        </div>
+        <div class="gy-adm-field">
+          <label class="gy-adm-label" for="add-name">
+            Name{{ addMode === "invite" ? " (optional)" : "" }}
+          </label>
+          <input
+            id="add-name"
+            v-model.trim="form.name"
+            class="gy-adm-input"
+            :required="addMode === 'create'"
+            autocomplete="off"
+          />
+        </div>
+        <div v-if="addMode === 'create'" class="gy-adm-field">
+          <label class="gy-adm-label" for="add-password">Password</label>
+          <input
+            id="add-password"
+            v-model="form.password"
+            type="password"
+            class="gy-adm-input"
+            required
+            minlength="8"
+            autocomplete="new-password"
+          />
+        </div>
+      </div>
+
+      <div
+        v-for="(row, idx) in form.seats"
+        :key="idx"
+        class="gy-adm-grid people-seat"
+      >
+        <div class="gy-adm-field">
+          <label class="gy-adm-label" :for="`add-seat-${idx}`">Role</label>
+          <select
+            :id="`add-seat-${idx}`"
+            v-model.number="row.packageId"
+            class="gy-adm-input"
+            required
+          >
+            <option :value="0" disabled>Choose a role</option>
+            <option v-for="seat in seats" :key="seat.id" :value="seat.id">
+              {{ seat.name }}{{ seat.isSystem ? "" : " (custom)" }}
+            </option>
+          </select>
+        </div>
+        <div class="gy-adm-field">
+          <label class="gy-adm-label" :for="`add-dest-${idx}`"
+            >Destination</label
+          >
+          <select
+            :id="`add-dest-${idx}`"
+            v-model="row.locationId"
+            class="gy-adm-input"
+            required
+            @change="onDestinationChange(row)"
+          >
+            <option value="" disabled>Choose a destination</option>
+            <option v-for="loc in cms.locations" :key="loc.id" :value="loc.id">
+              {{ loc.name }}
+            </option>
+          </select>
+        </div>
+        <div class="gy-adm-field">
+          <label class="gy-adm-label" :for="`add-hotel-${idx}`">
+            Hotel{{ seatKinds(row.packageId).hotelOnly ? "" : " (optional)" }}
+          </label>
+          <select
+            :id="`add-hotel-${idx}`"
+            v-model="row.hotelId"
+            class="gy-adm-input"
+            :required="seatKinds(row.packageId).hotelOnly"
+            :disabled="!row.locationId"
+          >
+            <option value="" :disabled="seatKinds(row.packageId).hotelOnly">
+              {{
+                !row.locationId
+                  ? "Choose a destination first"
+                  : seatKinds(row.packageId).hotelOnly
+                    ? "Choose a hotel"
+                    : "Whole destination"
+              }}
+            </option>
+            <option
+              v-for="hotel in hotelsIn(row.locationId)"
+              :key="hotel.id"
+              :value="hotel.id"
+            >
+              {{ hotel.name }}
+            </option>
+          </select>
+          <p
+            v-if="row.locationId && hotelsLoadingFor === row.locationId"
+            class="people-hint"
+          >
+            Loading hotels…
+          </p>
+          <p
+            v-else-if="
+              row.locationId &&
+              hotelsLoadingFor !== row.locationId &&
+              !hotelsIn(row.locationId).length
+            "
+            class="people-hint"
+          >
+            No hotels under this destination yet.
+          </p>
+        </div>
+        <div class="gy-adm-field people-seat__remove">
+          <button
+            v-if="form.seats.length > 1"
+            type="button"
+            class="gy-adm-link gy-adm-link--danger"
+            @click="form.seats.splice(idx, 1)"
+          >
+            Remove this role
+          </button>
+        </div>
+      </div>
+
+      <p v-if="formError" class="people-error">{{ formError }}</p>
+
+      <template #actions>
+        <q-btn flat no-caps type="button" label="Cancel" v-close-popup />
+        <q-btn
+          flat
+          no-caps
+          type="button"
+          label="+ Add another role"
+          @click="addSeatRow"
+        />
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          type="button"
+          :loading="saving"
+          :label="addMode === 'invite' ? 'Send invite' : 'Create account'"
+          @click="submitAdd"
+        />
+      </template>
+    </AdminDialog>
   </q-page>
 </template>
 
 <script setup lang="ts">
 import "@/css/admin-access.css";
-import { nextTick, onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import { useQuasar } from "quasar";
+import AdminDialog from "@/components/admin/AdminDialog.vue";
 import AdminPageHeader from "@/components/admin/AdminPageHeader.vue";
 import {
+  createAccountViaInvite,
   createInvite,
+  fetchHotelsForDestination,
   fetchInvites,
   fetchSeatOptions,
   fetchTeam,
+  mapTeamMember,
   resendInvite,
   revokeInvite,
   setTeamMemberStatus,
@@ -303,6 +373,7 @@ import {
 } from "@/services/engine/adminAccess";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCmsStore } from "@/stores/cms-store";
+import type { Hotel } from "@/types/greyon";
 
 const auth = useAuthStore();
 const cms = useCmsStore();
@@ -314,17 +385,27 @@ const seats = ref<SeatOption[]>([]);
 const loading = ref(true);
 const busyId = ref<number | null>(null);
 const busyInvite = ref<number | null>(null);
-const sending = ref(false);
-const inviteError = ref("");
-const inviteSection = ref<HTMLElement | null>(null);
+const saving = ref(false);
+const formError = ref("");
+const dialog = ref(false);
+const addMode = ref<"invite" | "create">("invite");
 const lastLink = ref<{ url: string; email: string; emailSent: boolean } | null>(
   null
 );
+/** Hotels keyed by destination — filled via GET /admin/hotels?locationId=. */
+const hotelsByDestination = ref<Record<string, Hotel[]>>({});
+const hotelsLoadingFor = ref("");
 
 type SeatRow = { packageId: number; locationId: string; hotelId: string };
-const invite = reactive<{ email: string; name: string; seats: SeatRow[] }>({
+const form = reactive<{
+  email: string;
+  name: string;
+  password: string;
+  seats: SeatRow[];
+}>({
   email: "",
   name: "",
+  password: "",
   seats: [{ packageId: 0, locationId: "", hotelId: "" }]
 });
 
@@ -335,8 +416,8 @@ async function load() {
       fetchTeam(),
       fetchInvites(),
       fetchSeatOptions(),
-      cms.ensureLocations(),
-      cms.ensureHotels()
+      cms.ensureLocations(true),
+      cms.ensureHotels(true)
     ]);
     team.value = people;
     invites.value = list;
@@ -358,11 +439,41 @@ function locationName(id: number | string) {
 }
 
 function hotelName(id: number | string) {
+  const cached = Object.values(hotelsByDestination.value) as Hotel[][];
+  for (const list of cached) {
+    const hit = list.find(h => String(h.id) === String(id));
+    if (hit) return hit.name;
+  }
   return cms.hotels.find(h => String(h.id) === String(id))?.name ?? "";
 }
 
 function hotelsIn(locationId: string) {
+  if (!locationId) return [];
+  const keyed = hotelsByDestination.value[locationId];
+  if (keyed) return keyed;
   return cms.hotels.filter(h => String(h.locationId) === String(locationId));
+}
+
+async function loadHotelsForDestination(locationId: string) {
+  if (!locationId) return;
+  hotelsLoadingFor.value = locationId;
+  try {
+    const list = await fetchHotelsForDestination(locationId);
+    hotelsByDestination.value = {
+      ...hotelsByDestination.value,
+      [locationId]: list
+    };
+  } catch (e) {
+    $q.notify({
+      type: "negative",
+      message:
+        e instanceof Error
+          ? e.message
+          : "Could not load hotels for this destination."
+    });
+  } finally {
+    if (hotelsLoadingFor.value === locationId) hotelsLoadingFor.value = "";
+  }
 }
 
 function placeLabel(locationIds: number[], hotelIds: number[]) {
@@ -385,9 +496,9 @@ function inviteSeatLine(pkg: SeatAssignment & { name: string | null }) {
 }
 
 /**
- * What a seat can be placed on. Custom roles carry both base roles (no scope
- * of their own), so they work at a destination or at one hotel. The built-in
- * manager seat is destination-only and the hotel desk seat is hotel-only.
+ * What a seat can be placed on. Custom roles carry both base roles, so they
+ * work at a destination or at one hotel. Built-in manager is destination-
+ * scoped (hotel optional); hotel desk is hotel-only.
  */
 function seatKinds(packageId: number) {
   const roles = seats.value.find(s => s.id === packageId)?.roles ?? [];
@@ -399,10 +510,14 @@ function seatKinds(packageId: number) {
   };
 }
 
+function onDestinationChange(row: SeatRow) {
+  row.hotelId = "";
+  void loadHotelsForDestination(row.locationId);
+}
+
 function canToggle(person: TeamMember) {
   if (!auth.canDo("users", "edit")) return false;
   if (String(person.id) === String(auth.user?.id)) return false;
-  // Org admin accounts are managed by the developer, not here.
   return !person.packages.some(p => p.roleNames.includes("admin"));
 }
 
@@ -426,27 +541,36 @@ async function toggleStatus(person: TeamMember) {
   }
 }
 
-function focusInvite() {
-  void nextTick(() => {
-    inviteSection.value?.scrollIntoView({ behavior: "smooth", block: "start" });
-    inviteSection.value?.querySelector<HTMLInputElement>("#inv-email")?.focus();
-  });
+function blankForm() {
+  form.email = "";
+  form.name = "";
+  form.password = "";
+  form.seats = [{ packageId: 0, locationId: "", hotelId: "" }];
+  formError.value = "";
+  lastLink.value = null;
+}
+
+function openAdd() {
+  blankForm();
+  addMode.value = "invite";
+  dialog.value = true;
+  void cms.ensureLocations(true);
 }
 
 function addSeatRow() {
-  invite.seats.push({ packageId: 0, locationId: "", hotelId: "" });
+  form.seats.push({ packageId: 0, locationId: "", hotelId: "" });
 }
 
 /**
- * The engine reads `locationIds` as "the whole destination" and `hotelIds` as
- * "only these hotels", and a location pick wins over a hotel pick. So a row
- * with a hotel sends just that hotel, and a row without one sends the
- * destination.
+ * Engine: locationIds = whole destination; hotelIds = only those hotels.
+ * A row with a hotel sends that hotel (hotel desk / custom). A manager row
+ * without a hotel sends the destination; with an optional hotel it still
+ * sends the destination (manager is location-scoped).
  */
 function assignments(): SeatAssignment[] {
-  return invite.seats.map(row => {
-    const { locationOnly } = seatKinds(row.packageId);
-    if (row.hotelId && !locationOnly) {
+  return form.seats.map(row => {
+    const kinds = seatKinds(row.packageId);
+    if (kinds.hotelOnly || (row.hotelId && !kinds.locationOnly)) {
       return {
         packageId: row.packageId,
         locationIds: [],
@@ -456,9 +580,22 @@ function assignments(): SeatAssignment[] {
     return {
       packageId: row.packageId,
       locationIds: [Number(row.locationId)],
-      hotelIds: []
+      hotelIds: row.hotelId ? [Number(row.hotelId)] : []
     };
   });
+}
+
+function validateSeats(): string | null {
+  if (form.seats.some(s => !s.packageId)) {
+    return "Choose a role for every seat.";
+  }
+  if (form.seats.some(s => !s.locationId)) {
+    return "Choose a destination for every role.";
+  }
+  if (form.seats.some(s => seatKinds(s.packageId).hotelOnly && !s.hotelId)) {
+    return "Choose a hotel for every hotel desk role.";
+  }
+  return null;
 }
 
 function showLink(result: InviteResult) {
@@ -469,38 +606,68 @@ function showLink(result: InviteResult) {
   };
 }
 
-async function sendInvite() {
-  inviteError.value = "";
-  if (invite.seats.some(s => !s.packageId)) {
-    inviteError.value = "Choose a role for every seat.";
+async function submitAdd() {
+  formError.value = "";
+  if (!form.email) {
+    formError.value = "Email is required.";
     return;
   }
-  if (invite.seats.some(s => !s.locationId)) {
-    inviteError.value = "Choose a destination for every role.";
+  if (addMode.value === "create") {
+    if (!form.name) {
+      formError.value = "Name is required.";
+      return;
+    }
+    if (!form.password || form.password.length < 8) {
+      formError.value = "Password must be at least 8 characters.";
+      return;
+    }
+  }
+  const seatError = validateSeats();
+  if (seatError) {
+    formError.value = seatError;
     return;
   }
-  if (invite.seats.some(s => seatKinds(s.packageId).hotelOnly && !s.hotelId)) {
-    inviteError.value = "Choose a hotel for every hotel desk role.";
-    return;
-  }
-  sending.value = true;
+
+  saving.value = true;
   try {
-    const result = await createInvite({
-      email: invite.email,
-      name: invite.name || null,
-      packages: assignments()
-    });
-    showLink(result);
-    invite.email = "";
-    invite.name = "";
-    invite.seats = [{ packageId: 0, locationId: "", hotelId: "" }];
-    invites.value = await fetchInvites();
-    $q.notify({ type: "positive", message: "Invite created." });
+    if (addMode.value === "invite") {
+      const result = await createInvite({
+        email: form.email,
+        name: form.name || null,
+        packages: assignments()
+      });
+      showLink(result);
+      form.email = "";
+      form.name = "";
+      form.seats = [{ packageId: 0, locationId: "", hotelId: "" }];
+      invites.value = await fetchInvites();
+      $q.notify({ type: "positive", message: "Invite created." });
+    } else {
+      // POST /admin/invites mode=create — same contract as POST /admin/team.
+      const created = await createAccountViaInvite({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        packages: assignments()
+      });
+      const member = mapTeamMember(created.admin);
+      team.value = [member, ...team.value.filter(p => p.id !== member.id)];
+      dialog.value = false;
+      blankForm();
+      $q.notify({
+        type: "positive",
+        message: "Account created — they can sign in at /admin/login now."
+      });
+    }
   } catch (e) {
-    inviteError.value =
-      e instanceof Error ? e.message : "Could not send the invite.";
+    formError.value =
+      e instanceof Error
+        ? e.message
+        : addMode.value === "invite"
+          ? "Could not send the invite."
+          : "Could not create the account.";
   } finally {
-    sending.value = false;
+    saving.value = false;
   }
 }
 
@@ -509,7 +676,8 @@ async function resend(item: AdminInvite) {
   try {
     showLink(await resendInvite(item.id));
     invites.value = await fetchInvites();
-    focusInvite();
+    addMode.value = "invite";
+    dialog.value = true;
   } catch (e) {
     $q.notify({
       type: "negative",
@@ -579,6 +747,38 @@ function expiresLabel(item: AdminInvite) {
 </script>
 
 <style scoped>
+.people-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin: 0 0 1.1rem;
+  padding: 0.3rem;
+  background: #f4f3ef;
+  border: 1px solid rgba(18, 17, 16, 0.08);
+}
+
+.people-mode__btn {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--gy-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.people-mode__btn.is-active {
+  background: #fff;
+  color: var(--gy-ink);
+  box-shadow: 0 1px 0 rgba(18, 17, 16, 0.06);
+}
+
+.people-notice {
+  margin-bottom: 1rem;
+}
+
 .people-seat {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -592,6 +792,12 @@ function expiresLabel(item: AdminInvite) {
   margin: 0 0 0.9rem;
   color: #8a3b33;
   font-size: 0.88rem;
+}
+
+.people-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--gy-muted);
 }
 
 .sr-only {

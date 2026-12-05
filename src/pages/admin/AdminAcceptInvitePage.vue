@@ -69,6 +69,7 @@ import {
   type InvitePreview
 } from "@/services/engine/adminAccess";
 import { useAuthStore } from "@/stores/auth-store";
+import { resolveAdminHome } from "@/utils/adminHome";
 
 /**
  * Two steps of "Invite by Google":
@@ -109,12 +110,14 @@ onMounted(async () => {
     return;
   }
   try {
-    const { admin } = await exchangeAdminGoogleTicket(ticket);
-    if (!auth.adoptAdminSession(admin)) {
+    const payload = await exchangeAdminGoogleTicket(ticket);
+    const adopted = auth.adoptAdminSession(payload);
+    if (!adopted.ok) {
       error.value = "This account has no role yet. Ask your admin to add one.";
       return;
     }
-    await router.replace("/admin");
+    // Engine returns redirectTo: "/admin" + access.roles for staff seats.
+    await router.replace(resolveAdminHome(auth, adopted.redirectTo));
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Google sign-in failed.";
   }

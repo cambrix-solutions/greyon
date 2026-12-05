@@ -144,7 +144,7 @@ function dateLabel(value: string) {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem 2rem;
-  width: min(1200px, calc(100% - 2.5rem));
+  width: var(--gy-page-width);
   margin: 0 auto 1.5rem;
 }
 
@@ -183,7 +183,7 @@ function dateLabel(value: string) {
 
 .stage {
   position: relative;
-  width: min(1200px, calc(100% - 2rem));
+  width: var(--gy-page-width);
   margin: 1.5rem auto 0;
   min-height: 640px;
 }

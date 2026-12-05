@@ -63,7 +63,7 @@ const photo = computed(() => {
 .story {
   position: relative;
   overflow: hidden;
-  padding: clamp(2.5rem, 5vw, 3.75rem) clamp(1.25rem, 6vw, 6rem)
+  padding: clamp(2.5rem, 5vw, 3.75rem) var(--gy-page-gutter)
     clamp(1.75rem, 3.5vw, 2.5rem);
   background:
     radial-gradient(
@@ -87,7 +87,7 @@ const photo = computed(() => {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(2rem, 5vw, 4.5rem);
   align-items: center;
-  width: min(1180px, 100%);
+  width: min(var(--gy-page-max), 100%);
   margin-inline: auto;
 }
 
@@ -97,9 +97,9 @@ const photo = computed(() => {
 
 .story__media {
   position: relative;
+  width: 100%;
   margin: 0;
-  aspect-ratio: 4 / 5;
-  max-height: 620px;
+  height: min(36rem, 70vh);
   overflow: hidden;
   border-radius: 0;
   box-shadow: 0 24px 60px rgba(28, 31, 30, 0.14);
@@ -199,6 +199,7 @@ const photo = computed(() => {
   }
 
   .story__media {
+    height: auto;
     aspect-ratio: 3 / 2;
   }
 

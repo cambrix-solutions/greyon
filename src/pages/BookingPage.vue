@@ -963,9 +963,9 @@ function showGuestError(
   max-width: 100%;
 }
 
-/* Cap width only — do not override .gy-container’s calc(100% - gutters). */
+/* Cap width only — do not override .gy-container’s gutter calc. */
 .booking-shell {
-  max-width: 1180px;
+  max-width: var(--gy-page-max);
   min-width: 0;
   box-sizing: border-box;
 }

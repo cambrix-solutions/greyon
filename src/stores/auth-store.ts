@@ -10,6 +10,12 @@ import {
   mapEngineAdminToUser,
   mapEngineDeveloperToUser
 } from "@/services/engine";
+import {
+  featureKeysFromAccess,
+  rolesFromAccess,
+  staffRedirectTo,
+  type AdminAuthPayload
+} from "@/services/engine/adminAuth";
 import { useCmsStore } from "@/stores/cms-store";
 import type { EngineAdmin } from "@/services/engine/mappers";
 import type { AdminRole, AdminUser } from "@/types/greyon";
@@ -204,17 +210,9 @@ export const useAuthStore = defineStore("auth", () => {
         void useCmsStore().syncCatalogFromEngine("developer");
         return;
       }
-      const { admin } = await adminMe();
+      const me = await adminMe();
       if (epoch !== sessionEpoch) return;
-      const mapped = mapEngineAdminToUser(admin);
-      persistLocalSession(
-        mapped.user,
-        token.value || `engine.admin.${mapped.user.id}`,
-        "admin",
-        mapped.roles,
-        mapped.featureKeys
-      );
-      void useCmsStore().syncCatalogFromEngine("admin");
+      applyAdminAuthPayload(me, { markGrace: false, syncCatalog: true });
     } catch (e) {
       if (epoch !== sessionEpoch || inLoginGrace()) return;
       const status =
@@ -227,29 +225,52 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
+  /**
+   * Persist an admin auth payload (login, Google exchange, /me, People create).
+   * Prefer `access.roles` / feature keys from the engine when present.
+   */
+  function applyAdminAuthPayload(
+    payload: AdminAuthPayload,
+    opts?: { markGrace?: boolean; syncCatalog?: boolean }
+  ) {
+    const mapped = mapEngineAdminToUser(payload.admin);
+    const roles = rolesFromAccess(payload.access);
+    const nextRoles = roles.length ? roles : mapped.roles;
+    if (!nextRoles.length) return false;
+    const featureKeys = featureKeysFromAccess(
+      payload.access,
+      mapped.featureKeys
+    );
+    if (opts?.markGrace !== false) markLoginGrace();
+    persistLocalSession(
+      mapped.user,
+      token.value || `engine.admin.${mapped.user.id}`,
+      "admin",
+      nextRoles,
+      featureKeys
+    );
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem("greyon_login_guard", "admin");
+    }
+    if (opts?.syncCatalog !== false) {
+      void useCmsStore().syncCatalogFromEngine("admin");
+    }
+    return true;
+  }
+
   async function loginAdmin(email: string, password: string) {
     try {
-      const { admin } = await adminLogin(email, password);
-      const mapped = mapEngineAdminToUser(admin);
-      if (!mapped.roles.length) {
+      const payload = await adminLogin(email, password);
+      if (!applyAdminAuthPayload(payload)) {
         return {
           ok: false as const,
           message: "This admin has no packages assigned."
         };
       }
-      markLoginGrace();
-      persistLocalSession(
-        mapped.user,
-        `engine.admin.${mapped.user.id}`,
-        "admin",
-        mapped.roles,
-        mapped.featureKeys
-      );
-      if (typeof sessionStorage !== "undefined") {
-        sessionStorage.setItem("greyon_login_guard", "admin");
-      }
-      void useCmsStore().syncCatalogFromEngine("admin");
-      return { ok: true as const };
+      return {
+        ok: true as const,
+        redirectTo: staffRedirectTo(payload.redirectTo)
+      };
     } catch (e) {
       return {
         ok: false as const,
@@ -428,23 +449,29 @@ export const useAuthStore = defineStore("auth", () => {
     return keys.includes(feature);
   }
 
-  /** Signs in an admin returned by the Google invite / sign-in exchange. */
-  function adoptAdminSession(admin: EngineAdmin) {
-    const mapped = mapEngineAdminToUser(admin);
-    if (!mapped.roles.length) return false;
-    markLoginGrace();
-    persistLocalSession(
-      mapped.user,
-      `engine.admin.${mapped.user.id}`,
-      "admin",
-      mapped.roles,
-      mapped.featureKeys
-    );
-    if (typeof sessionStorage !== "undefined") {
-      sessionStorage.setItem("greyon_login_guard", "admin");
-    }
-    void useCmsStore().syncCatalogFromEngine("admin");
-    return true;
+  /**
+   * Signs in an admin from Google invite / exchange (or People create).
+   * Pass the full auth payload when available so `access.roles` and
+   * `redirectTo` drive the session and landing route.
+   */
+  function adoptAdminSession(
+    adminOrPayload: EngineAdmin | AdminAuthPayload
+  ): { ok: true; redirectTo: string } | { ok: false } {
+    const payload: AdminAuthPayload =
+      "admin" in adminOrPayload && "access" in adminOrPayload
+        ? (adminOrPayload as AdminAuthPayload)
+        : {
+            admin: adminOrPayload as EngineAdmin,
+            access: {
+              isGlobal: false,
+              roles: [],
+              features: {},
+              permissionKeys: []
+            },
+            redirectTo: "/admin"
+          };
+    if (!applyAdminAuthPayload(payload)) return { ok: false };
+    return { ok: true, redirectTo: staffRedirectTo(payload.redirectTo) };
   }
 
   /**
