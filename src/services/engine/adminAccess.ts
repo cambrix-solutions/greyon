@@ -466,6 +466,13 @@ export interface ReportGroup {
   [label: string]: string | number | undefined;
 }
 
+/** One day from `GET /admin/reports/summary` (`byDay`). */
+export interface ReportDay {
+  date: string;
+  reservations: number;
+  value: number;
+}
+
 export interface ReportSummary {
   totals: {
     reservations: number;
@@ -479,13 +486,23 @@ export interface ReportSummary {
   bySource: ReportGroup[];
   byDestination: ReportGroup[];
   byHotel: ReportGroup[];
-  note: string;
+  /** Top room types. Omitted on older engines. */
+  byRoomType?: ReportGroup[];
+  /** Non-cancelled reservations grouped by booked date or check-in. */
+  byDay?: ReportDay[];
+  note?: string;
 }
+
+export type ReportBasis = "created" | "stay";
+export type ReportStatus = "pending" | "confirmed" | "completed" | "cancelled";
 
 export interface ReportFilters {
   from?: string;
   to?: string;
-  basis?: "created" | "stay";
+  basis?: ReportBasis;
+  status?: ReportStatus;
+  hotelId?: number;
+  locationId?: number;
 }
 
 function reportQuery(f: ReportFilters) {
@@ -493,6 +510,9 @@ function reportQuery(f: ReportFilters) {
   if (f.from) search.set("from", f.from);
   if (f.to) search.set("to", f.to);
   if (f.basis) search.set("basis", f.basis);
+  if (f.status) search.set("status", f.status);
+  if (f.hotelId) search.set("hotelId", String(f.hotelId));
+  if (f.locationId) search.set("locationId", String(f.locationId));
   const qs = search.toString();
   return qs ? `?${qs}` : "";
 }
