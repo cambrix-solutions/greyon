@@ -41,8 +41,14 @@
               >
             </template>
             <p v-else class="invite-card__error">
-              {{ preview?.message || "This invite is invalid or has expired." }}
-              Ask the person who invited you to send a new one.
+              {{
+                error ||
+                preview?.message ||
+                "This invite is invalid or has expired."
+              }}
+              <template v-if="!error">
+                Ask the person who invited you to send a new one.
+              </template>
             </p>
           </template>
 
