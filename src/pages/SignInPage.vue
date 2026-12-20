@@ -130,8 +130,7 @@ const errorMessages: Record<string, string> = {
 onMounted(() => {
   customer.hydrate();
   auth.hydrate();
-  // Staff who already have an admin session should land in the dashboard,
-  // not the guest account area.
+  // Any admin/staff seat (every invited role) → admin workspace, not guest.
   if (auth.isAuthenticated) {
     void router.replace(resolveAdminHome(auth));
     return;

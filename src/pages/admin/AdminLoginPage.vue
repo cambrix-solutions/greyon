@@ -55,6 +55,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import {
+  adminGoogleErrorMessage,
+  peekPendingAdminInvite
+} from "@/helpers/pendingAdminInvite";
 import { adminGoogleRedirectUrl } from "@/services/engine/adminAccess";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveAdminHome } from "@/utils/adminHome";
@@ -69,21 +73,9 @@ const submitting = ref(false);
 const googleUrl = adminGoogleRedirectUrl();
 
 /** Error codes the engine sends back after Google sign-in / invite acceptance. */
-const googleErrors: Record<string, string> = {
-  invite_invalid: "This invite is invalid or has expired. Ask for a new one.",
-  google_code: "Google sign-in was cancelled.",
-  google_failed: "Google sign-in failed. Please try again.",
-  google_unverified: "Your Google email address is not verified.",
-  inactive: "This account is not active. Please contact the hotel.",
-  invite_email_mismatch:
-    "Use the Google account for the email address that was invited.",
-  no_invite:
-    "This Google account has no Greyon admin access. Ask your admin for an invite."
-};
 const googleError = computed(() => {
   const code = typeof route.query.error === "string" ? route.query.error : "";
-  if (!code) return "";
-  return googleErrors[code] ?? "Google sign-in did not work for this account.";
+  return adminGoogleErrorMessage(code);
 });
 
 /** Explicit ?redirect= into /admin/*, else engine redirectTo / staff home. */
@@ -108,7 +100,19 @@ function leaveIfAuthed() {
 }
 
 onMounted(() => {
-  leaveIfAuthed();
+  if (leaveIfAuthed()) return;
+
+  // Engine invite failures land on /admin/sign-in?error=… — send the invitee
+  // back to accept-invite so the error is shown in context (not as a silent
+  // guest login elsewhere).
+  const code = typeof route.query.error === "string" ? route.query.error : "";
+  const pending = peekPendingAdminInvite();
+  if (code && pending?.token) {
+    void router.replace({
+      path: "/admin/accept-invite",
+      query: { token: pending.token, error: code }
+    });
+  }
 });
 
 async function onSubmit() {
