@@ -30,8 +30,12 @@
               <p class="invite-card__muted">
                 Sign in with the Google account for
                 <strong>{{ preview.email }}</strong
-                >. Other Google accounts are refused.
+                >. Other Google accounts are refused. Gmail addresses with a
+                <code>+</code> tag must match what Google returns (usually the
+                base address without the tag) — ask for a re-invite if they
+                differ.
               </p>
+              <p v-if="error" class="invite-card__error">{{ error }}</p>
               <a class="invite-card__btn" :href="googleUrl"
                 >Continue with Google</a
               >
@@ -48,9 +52,13 @@
             <p v-else class="invite-card__error">{{ error }}</p>
             <router-link
               v-if="error"
-              to="/admin/login"
+              :to="retryInviteLink"
               class="invite-card__link"
-              >Back to admin login</router-link
+              >{{
+                retryInviteLink.query?.token
+                  ? "Back to invite"
+                  : "Back to admin login"
+              }}</router-link
             >
           </template>
         </div>
@@ -62,6 +70,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import {
+  adminGoogleErrorMessage,
+  clearPendingAdminInvite,
+  peekPendingAdminInvite,
+  setPendingAdminInvite
+} from "@/helpers/pendingAdminInvite";
 import {
   adminGoogleRedirectUrl,
   exchangeAdminGoogleTicket,
@@ -90,8 +104,26 @@ const loading = ref(true);
 const error = ref("");
 const googleUrl = computed(() => adminGoogleRedirectUrl(token.value));
 
+const retryInviteLink = computed(() => {
+  const pending = peekPendingAdminInvite();
+  const t =
+    (typeof route.query.token === "string" && route.query.token) ||
+    pending?.token ||
+    "";
+  if (t) {
+    return { path: "/admin/accept-invite", query: { token: t } };
+  }
+  return { path: "/admin/login" };
+});
+
 onMounted(async () => {
   if (mode.value === "invite") {
+    const queryError =
+      typeof route.query.error === "string" ? route.query.error : "";
+    if (queryError) {
+      error.value = adminGoogleErrorMessage(queryError);
+    }
+
     try {
       preview.value = token.value
         ? await previewInvite(token.value)
@@ -100,6 +132,13 @@ onMounted(async () => {
       preview.value = { valid: false };
     } finally {
       loading.value = false;
+    }
+
+    if (preview.value?.valid && token.value) {
+      setPendingAdminInvite({
+        token: token.value,
+        email: preview.value.email ?? ""
+      });
     }
     return;
   }
@@ -116,6 +155,7 @@ onMounted(async () => {
       error.value = "This account has no role yet. Ask your admin to add one.";
       return;
     }
+    clearPendingAdminInvite();
     // Engine returns redirectTo: "/admin" + access.roles for staff seats.
     await router.replace(resolveAdminHome(auth, adopted.redirectTo));
   } catch (e) {

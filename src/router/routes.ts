@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCustomerStore } from "@/stores/customer-store";
-import { resolveAdminHome } from "@/utils/adminHome";
+import { hasStaffRole, resolveAdminHome } from "@/utils/adminHome";
 
 const routes: RouteRecordRaw[] = [
   {
@@ -445,6 +445,20 @@ export function setupRouterGuards(
 
     const customer = useCustomerStore();
     customer.hydrate();
+    auth.hydrate();
+
+    // Any admin/staff seat (every invited role, not only Manager) belongs in
+    // the admin workspace — never the guest "My account" area.
+    if (
+      auth.isAuthenticated &&
+      hasStaffRole(auth) &&
+      (to.meta.requiresCustomer ||
+        to.name === "sign-in" ||
+        to.name === "sign-up" ||
+        to.name === "google-auth-complete")
+    ) {
+      return resolveAdminHome(auth);
+    }
 
     if (to.meta.requiresCustomer && !customer.isAuthenticated) {
       return {
