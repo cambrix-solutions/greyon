@@ -4,10 +4,10 @@
 FROM node:24-alpine AS build
 WORKDIR /app
 
-COPY package.json package-lock.json ./
-RUN npm ci
-
+# postinstall runs `quasar prepare`, which needs the full source,
+# so copy everything before installing.
 COPY . .
+RUN npm ci
 
 ARG VITE_APP_MODE=production
 ARG VITE_USE_API=true
