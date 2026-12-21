@@ -1,0 +1,73 @@
+name: Docker image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: cambrix-solutions/greyon
+
+jobs:
+  build-push-deploy:
+    name: Build · push · deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Short SHA
+        id: meta
+        run: echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.sha_short }}
+          build-args: |
+            VITE_APP_MODE=${{ vars.VITE_APP_MODE || 'production' }}
+            VITE_USE_API=${{ vars.VITE_USE_API || 'true' }}
+            VITE_ENGINE_URL=${{ vars.VITE_ENGINE_URL }}
+            VITE_ENGINE_PUBLIC_URL=${{ vars.VITE_ENGINE_PUBLIC_URL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Reuses existing repo secrets (same pair as the old ci.yml deploy step).
+      # COOLIFY_DEPLOY_WEBHOOK = full Coolify deploy URL for this SPA app
+      # COOLIFY_API_TOKEN      = Coolify API token (Keys & Tokens) as Bearer
+      - name: Deploy (Coolify)
+        env:
+          COOLIFY_DEPLOY_WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_DEPLOY_WEBHOOK" ] || [ -z "$COOLIFY_API_TOKEN" ]; then
+            echo "Skipping Coolify deploy — COOLIFY_DEPLOY_WEBHOOK and/or COOLIFY_API_TOKEN not set"
+            exit 0
+          fi
+          curl --fail --show-error --silent \
+            --request POST \
+            --header "Authorization: Bearer ${COOLIFY_API_TOKEN}" \
+            --header "Accept: application/json" \
+            "$COOLIFY_DEPLOY_WEBHOOK"
+          echo "Coolify deploy triggered"

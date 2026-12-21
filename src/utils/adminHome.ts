@@ -3,19 +3,6 @@ import { staffRedirectTo } from "@/services/engine/adminAuth";
 
 type Auth = ReturnType<typeof useAuthStore>;
 
-/** Staff roles that must land in the admin workspace (not the guest site). */
-const STAFF_ROLES = new Set([
-  "admin",
-  "manager",
-  "hotel_admin",
-  "developer",
-  "org_admin",
-  "location_admin",
-  "super_admin",
-  "content_admin",
-  "booking_admin"
-]);
-
 /** First admin landing route the signed-in staff seat can open. */
 const STAFF_HOME_CANDIDATES: { path: string; perm?: string }[] = [
   { path: "/admin", perm: "dashboard" },
@@ -31,9 +18,20 @@ const STAFF_HOME_CANDIDATES: { path: string; perm?: string }[] = [
 ];
 
 /**
+ * True when the signed-in user is a team member, not a hotel guest.
+ *
+ * Guests live in `customer-store`; this admin session is only created for
+ * invited seats (Manager, Admin, Hotel admin, custom packages, developer).
+ * Redirect must not key off Manager alone — any admin/staff seat counts.
+ */
+export function hasStaffRole(auth: Auth): boolean {
+  return auth.isAuthenticated;
+}
+
+/**
  * After invite acceptance or admin login, send staff into the admin workspace.
- * Prefer the engine `redirectTo` (always `/admin` for staff auth responses);
- * fall back to the first permitted admin route from `access.roles` / can().
+ * Prefer the engine `redirectTo`; otherwise the first permitted admin route.
+ * Applies to every invited seat — not Manager only.
  */
 export function resolveAdminHome(
   auth: Auth,
@@ -43,9 +41,6 @@ export function resolveAdminHome(
 
   const fromEngine = staffRedirectTo(redirectTo, "");
   if (fromEngine) return fromEngine;
-
-  const roles = auth.roles ?? [];
-  void roles.some((r: string) => STAFF_ROLES.has(r));
 
   for (const candidate of STAFF_HOME_CANDIDATES) {
     if (!candidate.perm || auth.can(candidate.perm)) return candidate.path;

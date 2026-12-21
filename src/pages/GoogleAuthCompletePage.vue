@@ -13,9 +13,16 @@
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { consumeAuthRedirect } from "@/helpers/authRedirect";
+import {
+  clearPendingAdminInvite,
+  peekPendingAdminInvite
+} from "@/helpers/pendingAdminInvite";
+import { useAuthStore } from "@/stores/auth-store";
 import { useCustomerStore } from "@/stores/customer-store";
+import { hasStaffRole, resolveAdminHome } from "@/utils/adminHome";
 
 const customer = useCustomerStore();
+const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -24,6 +31,13 @@ const message = ref("Finishing Google sign-in.");
 const failed = ref(false);
 
 onMounted(async () => {
+  auth.hydrate();
+  if (auth.isAuthenticated && hasStaffRole(auth)) {
+    clearPendingAdminInvite();
+    void router.replace(resolveAdminHome(auth));
+    return;
+  }
+
   const ticket =
     typeof route.query.ticket === "string" ? route.query.ticket : "";
   if (!ticket) {
@@ -39,6 +53,27 @@ onMounted(async () => {
     failed.value = true;
     return;
   }
+
+  // Any staff invite in flight (every role/seat) but Google finished on the
+  // *guest* callback — do not silently keep a guest session on "My account".
+  const pending = peekPendingAdminInvite();
+  if (pending?.token) {
+    const signedIn = (customer.user?.email ?? "").trim().toLowerCase();
+    const invited = pending.email.trim().toLowerCase();
+    const mismatch =
+      invited !== "" && signedIn !== "" && invited !== signedIn
+        ? "invite_email_mismatch"
+        : "guest_instead_of_invite";
+
+    await customer.logout();
+    // Keep the token so accept-invite can retry; clear only after success.
+    void router.replace({
+      path: "/admin/accept-invite",
+      query: { token: pending.token, error: mismatch }
+    });
+    return;
+  }
+
   void router.replace(consumeAuthRedirect("/account"));
 });
 </script>
