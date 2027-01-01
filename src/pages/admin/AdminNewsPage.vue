@@ -171,12 +171,17 @@
           hint="Optional — leave blank for site-wide news"
           class="admin-form-span-2"
         />
-        <q-input
+      </AdminFormSection>
+      <AdminFormSection
+        title="Cover image"
+        hint="Drop, browse, or paste a URL. Shown on the news list and article page."
+      >
+        <ImageDropField
           v-model="form.coverImage"
-          label="Cover image URL"
-          outlined
-          dense
-          class="admin-form-span-2"
+          folder="news"
+          title="Drop or browse cover image"
+          :alt-hint="form.title || 'Article cover'"
+          @update:busy="uploadBusy = $event"
         />
       </AdminFormSection>
       <AdminFormSection title="Details" :columns="2">
@@ -224,6 +229,8 @@
           unelevated
           no-caps
           :label="editing ? 'Save changes' : 'Create article'"
+          :disable="uploadBusy"
+          :loading="uploadBusy"
           @click="save"
         />
       </template>
@@ -239,6 +246,7 @@ import AdminDialog from "@/components/admin/AdminDialog.vue";
 import AdminEntityActions from "@/components/admin/AdminEntityActions.vue";
 import AdminFormSection from "@/components/admin/AdminFormSection.vue";
 import AdminPageHeader from "@/components/admin/AdminPageHeader.vue";
+import ImageDropField from "@/components/admin/ImageDropField.vue";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCmsStore } from "@/stores/cms-store";
 import type { ContentStatus, NewsArticle } from "@/types/greyon";
@@ -253,6 +261,7 @@ onMounted(async () => {
 
 const dialog = ref(false);
 const editing = ref<string | null>(null);
+const uploadBusy = ref(false);
 const query = ref("");
 const statusFilter = ref("all");
 const locationFilter = ref("all");
@@ -325,6 +334,7 @@ const filtered = computed(() => {
 
 function openCreate() {
   editing.value = null;
+  uploadBusy.value = false;
   form.title = "";
   form.slug = "";
   form.locationId =
@@ -343,6 +353,7 @@ function openCreate() {
 
 function openEdit(item: NewsArticle) {
   editing.value = item.id;
+  uploadBusy.value = false;
   form.title = item.title;
   form.slug = item.slug;
   form.locationId = item.locationId ?? null;
@@ -361,13 +372,25 @@ async function save() {
     $q.notify({ type: "negative", message: "Title is required." });
     return;
   }
+  const cover = form.coverImage.trim();
+  if (!cover) {
+    $q.notify({ type: "negative", message: "Cover image is required." });
+    return;
+  }
+  if (cover.startsWith("data:")) {
+    $q.notify({
+      type: "negative",
+      message: "Wait for the cover upload to finish, or paste a hosted URL."
+    });
+    return;
+  }
   try {
     await cms.upsertNews({
       ...(editing.value ? { id: editing.value } : {}),
       title: form.title,
       slug: form.slug,
       locationId: form.locationId,
-      coverImage: form.coverImage,
+      coverImage: cover,
       excerpt: form.excerpt,
       body: form.body,
       publishedAt: form.publishedAt,
