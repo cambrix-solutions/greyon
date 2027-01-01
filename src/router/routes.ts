@@ -210,7 +210,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: ":slug",
         name: "cms-page",
-        component: () => import("@/pages/CmsPage.vue"),
+        component: () => import("@/pages/LegalPage.vue"),
         meta: { title: "Greyon", solidHeader: true }
       }
     ]
