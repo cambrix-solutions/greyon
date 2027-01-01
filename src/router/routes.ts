@@ -206,6 +206,12 @@ const routes: RouteRecordRaw[] = [
           solidHeader: true,
           legalType: "faq"
         }
+      },
+      {
+        path: ":slug",
+        name: "cms-page",
+        component: () => import("@/pages/CmsPage.vue"),
+        meta: { title: "Greyon", solidHeader: true }
       }
     ]
   },

@@ -7,6 +7,15 @@
     >
       <template #actions>
         <q-btn
+          v-if="viewPath"
+          outline
+          no-caps
+          color="primary"
+          label="View page"
+          :to="viewPath"
+          target="_blank"
+        />
+        <q-btn
           v-if="auth.canDo('pages', 'create')"
           unelevated
           no-caps
@@ -16,6 +25,13 @@
         />
       </template>
     </AdminPageHeader>
+
+    <p class="pages-note">
+      System pages appear at fixed public URLs:
+      <code>/privacy</code>, <code>/terms</code>, <code>/booking-terms</code>,
+      and <code>/faq</code>. Custom pages use <code>/your-address</code> once
+      Published. Drafts stay off the public site.
+    </p>
 
     <div class="pages-layout">
       <aside class="gy-adm-panel pages-list">
@@ -29,7 +45,12 @@
             :class="{ 'is-active': current?.id === page.id }"
             @click="select(page)"
           >
-            <span>{{ page.title }}</span>
+            <span class="pages-list__copy">
+              <span>{{ page.title }}</span>
+              <span class="pages-list__path">{{
+                cmsPagePublicPath(page.slug)
+              }}</span>
+            </span>
             <span
               class="gy-adm-pill"
               :class="{ 'gy-adm-pill--draft': page.status === 'draft' }"
@@ -240,10 +261,20 @@
           <p v-if="saveError" class="pages-error">{{ saveError }}</p>
 
           <div class="pages-foot">
-            <span class="gy-adm-muted"
-              >/{{ draft.slug || "…" }} ·
-              {{ draft.status === "published" ? "Published" : "Draft" }}</span
-            >
+            <span class="pages-foot__meta">
+              <span class="gy-adm-muted">
+                {{ publicPathLabel }} ·
+                {{ draft.status === "published" ? "Published" : "Draft" }}
+              </span>
+              <router-link
+                v-if="viewPath"
+                class="gy-adm-link"
+                :to="viewPath"
+                target="_blank"
+              >
+                View page
+              </router-link>
+            </span>
             <span v-if="canWrite" class="gy-adm-row">
               <button
                 v-if="
@@ -294,6 +325,7 @@ import {
   type PageBlockType
 } from "@/services/engine/adminAccess";
 import { useAuthStore } from "@/stores/auth-store";
+import { cmsPagePublicPath } from "@/utils/cmsPagePaths";
 
 const auth = useAuthStore();
 const $q = useQuasar();
@@ -323,6 +355,19 @@ const blockKinds: { type: PageBlockType; label: string }[] = [
 const canWrite = computed(() =>
   current.value ? auth.canDo("pages", "edit") : auth.canDo("pages", "create")
 );
+
+const publicPathLabel = computed(() => {
+  if (!draft.value) return "/…";
+  const slug = slugify(draft.value.slug || draft.value.title) || "…";
+  return cmsPagePublicPath(slug) || `/${slug}`;
+});
+
+/** Live link only when the selected/saved page is published. */
+const viewPath = computed(() => {
+  const page = current.value;
+  if (!page || page.status !== "published" || !page.slug) return "";
+  return cmsPagePublicPath(page.slug);
+});
 
 function kindLabel(type: PageBlockType) {
   return blockKinds.find(k => k.type === type)?.label ?? type;
@@ -495,6 +540,22 @@ function remove() {
 </script>
 
 <style scoped>
+.pages-note {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid rgba(84, 88, 89, 0.16);
+  border-radius: 0;
+  font-size: 0.86rem;
+  color: var(--gy-muted);
+  line-height: 1.45;
+}
+
+.pages-note code {
+  font-size: 0.82rem;
+  color: var(--gy-ink);
+}
+
 .pages-layout {
   display: grid;
   grid-template-columns: minmax(200px, 0.42fr) minmax(0, 1fr);
@@ -520,6 +581,25 @@ function remove() {
 
 .pages-list__item.is-active {
   background: #efece3;
+}
+
+.pages-list__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.pages-list__path {
+  font-size: 0.75rem;
+  color: var(--gy-muted);
+}
+
+.pages-foot__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .pages-palette {

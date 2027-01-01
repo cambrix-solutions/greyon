@@ -7,6 +7,14 @@
     >
       <template #actions>
         <q-btn
+          outline
+          no-caps
+          color="primary"
+          label="View on site"
+          to="/"
+          target="_blank"
+        />
+        <q-btn
           v-if="canManage"
           unelevated
           no-caps
@@ -19,6 +27,14 @@
         />
       </template>
     </AdminPageHeader>
+
+    <p class="hero-note">
+      Active slides (within any start/end window) appear as the image slider on
+      the public homepage
+      <router-link to="/" target="_blank">/</router-link>. Keep at least one
+      slide Active with an image — otherwise guests see the default hero video.
+      Title, subtitle, and button overlay the first matching slide.
+    </p>
 
     <p v-if="loadError" class="hero-alert" role="alert">{{ loadError }}</p>
 
@@ -53,8 +69,9 @@
       </div>
       <h2 class="gy-display">No hero slides yet</h2>
       <p>
-        Add a wide photo, a short line of copy, and a button. The first active
-        slide is what guests see behind the homepage.
+        Add a wide photo, a short line of copy, and a button. Active slides
+        replace the homepage hero video at
+        <router-link to="/" target="_blank">/</router-link>.
       </p>
       <q-btn
         v-if="canManage"
@@ -678,6 +695,21 @@ async function onDragEnd() {
   border-radius: 0;
   min-height: 2.6rem;
   padding-inline: 0.9rem;
+}
+
+.hero-note {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid rgba(84, 88, 89, 0.16);
+  border-radius: 0;
+  font-size: 0.86rem;
+  color: var(--gy-muted);
+  line-height: 1.45;
+}
+
+.hero-note a {
+  color: var(--gy-ink);
 }
 
 .hero-alert {
