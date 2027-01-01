@@ -79,18 +79,6 @@ export function mapAdminHeroSlide(row: EngineHeroSlide): AdminHeroSlide {
   };
 }
 
-export function mapPublicHeroSlide(row: EngineHeroSlide): PublicHeroSlide {
-  return {
-    id: String(row.id ?? ""),
-    title: text(row.title),
-    subtitle: text(row.subtitle),
-    image: text(row.image),
-    ctaLabel: text(row.ctaLabel),
-    ctaUrl: text(row.ctaUrl),
-    sortOrder: Number(row.sortOrder ?? 0)
-  };
-}
-
 /** URL suitable for an <img>. Paths stay as returned; absolute URLs pass through. */
 export function heroSlidePreviewSrc(slide: {
   image: string;
@@ -103,6 +91,21 @@ export function heroSlidePreviewSrc(slide: {
   }
   if (/^(https?:|data:|blob:)/i.test(path) || path.startsWith("/")) return path;
   return image || path;
+}
+
+export function mapPublicHeroSlide(row: EngineHeroSlide): PublicHeroSlide {
+  return {
+    id: String(row.id ?? ""),
+    title: text(row.title),
+    subtitle: text(row.subtitle),
+    image: heroSlidePreviewSrc({
+      image: text(row.image),
+      imagePath: text(row.imagePath)
+    }),
+    ctaLabel: text(row.ctaLabel),
+    ctaUrl: text(row.ctaUrl),
+    sortOrder: Number(row.sortOrder ?? 0)
+  };
 }
 
 export function heroSlideStatus(

@@ -7,8 +7,8 @@
     />
 
     <section id="home-hero" class="home-hero">
-      <!-- Client video "for now". Set HERO_VIDEO = false to bring the slider back. -->
-      <div v-if="HERO_VIDEO" class="home-hero__slides" aria-hidden="true">
+      <!-- Video is the fallback when Publishing → Hero slides has nothing live. -->
+      <div v-if="showHeroVideo" class="home-hero__slides" aria-hidden="true">
         <img
           v-if="reduceMotion"
           class="home-hero__image home-hero__video is-static"
@@ -101,7 +101,7 @@
           class="home-hero__search"
         />
         <div
-          v-if="!HERO_VIDEO && heroSlides.length > 1"
+          v-if="!showHeroVideo && heroSlides.length > 1"
           class="home-hero__dots"
           role="tablist"
           aria-label="Hero slides"
@@ -149,8 +149,8 @@ import {
 import { useAuthStore } from "@/stores/auth-store";
 import { useCmsStore } from "@/stores/cms-store";
 
-/** Show the client hero video instead of the image slider (slider code kept below). */
-const HERO_VIDEO = true;
+/** Fallback hero video when no Publishing → Hero slides are live. */
+const HERO_VIDEO_FALLBACK = true;
 const HERO_POSTER = "/videos/hero-poster.jpg";
 const heroVideoSrc = ref("");
 const reduceMotion = ref(false);
@@ -179,10 +179,18 @@ type HomeHeroSlide = {
   ctaUrl: string;
 };
 
+/** Live slides from GET /hero-slides (active + in schedule, with an image). */
+const cmsHeroSlides = computed(() =>
+  (publicSlides.value ?? []).filter(slide => Boolean(slide.image))
+);
+
+const showHeroVideo = computed(
+  () => HERO_VIDEO_FALLBACK && cmsHeroSlides.value.length === 0
+);
+
 const heroSlides = computed<HomeHeroSlide[]>(() => {
-  const published = publicSlides.value?.filter(slide => slide.image) ?? [];
-  if (published.length) {
-    return published.map(slide => ({
+  if (cmsHeroSlides.value.length) {
+    return cmsHeroSlides.value.map(slide => ({
       id: slide.id,
       src: slide.image,
       alt: slide.title || "Greyon apartel stay",
@@ -191,6 +199,18 @@ const heroSlides = computed<HomeHeroSlide[]>(() => {
       ctaLabel: slide.ctaLabel,
       ctaUrl: slide.ctaUrl
     }));
+  }
+  if (showHeroVideo.value) {
+    return [
+      {
+        src: HERO_POSTER,
+        alt: "Greyon apartel stay",
+        title: "",
+        subtitle: "",
+        ctaLabel: "",
+        ctaUrl: ""
+      }
+    ];
   }
   const fallback = cms.settings.heroSlides?.filter(slide => slide.src) ?? [];
   if (fallback.length) {
@@ -246,7 +266,7 @@ function clearTimer() {
 
 function startTimer() {
   clearTimer();
-  if (HERO_VIDEO || heroSlides.value.length < 2) return;
+  if (showHeroVideo.value || heroSlides.value.length < 2) return;
   timer = setInterval(() => {
     heroIndex.value = (heroIndex.value + 1) % heroSlides.value.length;
   }, 6500);
@@ -267,7 +287,7 @@ watch(
 );
 
 onMounted(() => {
-  if (HERO_VIDEO) {
+  if (HERO_VIDEO_FALLBACK) {
     reduceMotion.value = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
@@ -282,8 +302,8 @@ onMounted(() => {
 
 async function loadPublicHero() {
   try {
-    const slides = await fetchPublicHeroSlides();
-    if (slides && slides.length) publicSlides.value = slides;
+    // null = endpoint missing (keep settings fallback path); [] = no live slides.
+    publicSlides.value = await fetchPublicHeroSlides();
   } catch {
     publicSlides.value = null;
   }
