@@ -216,15 +216,32 @@
         </div>
         <div v-if="addMode === 'create'" class="gy-adm-field">
           <label class="gy-adm-label" for="add-password">Password</label>
-          <input
+          <q-input
             id="add-password"
             v-model="form.password"
-            type="password"
-            class="gy-adm-input"
+            :type="showPassword ? 'text' : 'password'"
+            outlined
+            dense
+            hide-bottom-space
             required
             minlength="8"
             autocomplete="new-password"
-          />
+            class="gy-adm-q-input"
+          >
+            <template #append>
+              <button
+                type="button"
+                class="gy-adm-eye"
+                :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                @click="showPassword = !showPassword"
+              >
+                <q-icon
+                  :name="showPassword ? 'visibility_off' : 'visibility'"
+                  size="22px"
+                />
+              </button>
+            </template>
+          </q-input>
         </div>
       </div>
 
@@ -389,6 +406,7 @@ const saving = ref(false);
 const formError = ref("");
 const dialog = ref(false);
 const addMode = ref<"invite" | "create">("invite");
+const showPassword = ref(false);
 const lastLink = ref<{ url: string; email: string; emailSent: boolean } | null>(
   null
 );
@@ -548,6 +566,7 @@ function blankForm() {
   form.seats = [{ packageId: 0, locationId: "", hotelId: "" }];
   formError.value = "";
   lastLink.value = null;
+  showPassword.value = false;
 }
 
 function openAdd() {
@@ -806,5 +825,42 @@ function expiresLabel(item: AdminInvite) {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+.gy-adm-q-input :deep(.q-field__control) {
+  min-height: 40px;
+  border-radius: 0;
+  background: #fff;
+}
+
+.gy-adm-q-input :deep(.q-field__native) {
+  min-height: 38px;
+  padding: 0.45rem 0;
+  font-size: 0.92rem;
+  color: var(--gy-ink);
+}
+
+.gy-adm-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--gy-ink);
+  cursor: pointer;
+}
+
+.gy-adm-eye:hover {
+  background: rgba(18, 17, 16, 0.04);
+}
+
+.gy-adm-eye:focus-visible {
+  outline: 2px solid rgba(75, 90, 77, 0.45);
+  outline-offset: 1px;
 }
 </style>
